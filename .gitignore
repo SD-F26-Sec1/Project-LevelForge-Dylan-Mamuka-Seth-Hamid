@@ -1,0 +1,12 @@
+# Node
+node_modules/
+dist/
+
+# Java / Maven
+target/
+
+# Editors and OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
