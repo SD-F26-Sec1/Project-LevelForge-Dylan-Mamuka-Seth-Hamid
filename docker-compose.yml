@@ -1,0 +1,15 @@
+services:
+  db:
+    image: postgres:16
+    container_name: levelforge-db
+    environment:
+      POSTGRES_DB: levelforge
+      POSTGRES_USER: levelforge
+      POSTGRES_PASSWORD: levelforge
+    ports:
+      - "5432:5432"
+    volumes:
+      - levelforge-data:/var/lib/postgresql/data
+
+volumes:
+  levelforge-data:

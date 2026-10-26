@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LevelForge proof of concept</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 24px;
+        background: #12151d;
+        color: #e6e8ee;
+        font-family: system-ui, sans-serif;
+      }
+      main { max-width: 680px; margin: 0 auto; }
+      h1 { font-size: 20px; margin: 0 0 4px; }
+      p { font-size: 14px; color: #a8adbd; margin: 0 0 16px; }
+      #status {
+        font-size: 13px;
+        padding: 6px 10px;
+        border-radius: 6px;
+        background: #1d2230;
+        display: inline-block;
+        margin-bottom: 12px;
+      }
+      #game canvas { border-radius: 6px; display: block; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>LevelForge proof of concept</h1>
+      <p>
+        Arrow keys to move, up arrow or space to jump. The level geometry is
+        fetched from the Spring Boot API at startup, not hardcoded in the client.
+      </p>
+      <div id="status">Loading level...</div>
+      <div id="game"></div>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
