@@ -1,3 +1,4 @@
+
 import Phaser from "phaser";
 import { PlayScene } from "./PlayScene";
 import { FALLBACK_LEVEL, type LevelData, type LevelDocument } from "./level";
@@ -16,7 +17,7 @@ interface LoadResult {
  */
 async function loadLevel(): Promise<LoadResult> {
   try {
-    const response = await fetch(`${API_BASE}/api/levels/sample`);
+    const response = await fetch(`${API_BASE}/api/levels/sample-hazards`);
     if (!response.ok) {
       throw new Error(`Backend responded with ${response.status}`);
     }
