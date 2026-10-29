@@ -1,3 +1,4 @@
+
 package edu.temple.levelforge.bootstrap;
 
 import edu.temple.levelforge.model.LevelDocument;
@@ -6,15 +7,13 @@ import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;
 
 /**
- * Seeds one sample level on startup so that a fresh clone has something to
- * serve and the frontend has something to render. The level format is a small
- * JSON document: a tile size, a spawn point in tile coordinates, and a list of
- * rows where '#' is a solid tile and '.' is empty space.
+ * Seeds a sample level with a ground-level hazard.
+ * '#' is a solid tile, '.' is empty space, and '^' is a hazard.
  */
 @Component
 public class SampleLevelLoader implements CommandLineRunner {
 
-    private static final String SLUG = "sample";
+    private static final String SLUG = "sample-hazards";
 
     private static final String SAMPLE_LEVEL = """
             {
@@ -36,12 +35,13 @@ public class SampleLevelLoader implements CommandLineRunner {
                 "........................................",
                 "....####..................######........",
                 "........................................",
-                ".....................###................",
+                "........................................",
+                "........................................",
                 "........................................",
                 "..########..............................",
                 "........................................",
                 "........................................",
-                "########################################"
+                "#####################^##################"
               ]
             }
             """;
@@ -57,7 +57,15 @@ public class SampleLevelLoader implements CommandLineRunner {
         if (levels.existsById(SLUG)) {
             return;
         }
-        levels.save(new LevelDocument(SLUG, "Sample Level", SAMPLE_LEVEL));
-        System.out.println("Seeded sample level into the database.");
+
+        levels.save(
+            new LevelDocument(
+                SLUG,
+                "Sample Level with Ground Hazard",
+                SAMPLE_LEVEL
+            )
+        );
+
+        System.out.println("Seeded sample level with ground hazard into the database.");
     }
 }

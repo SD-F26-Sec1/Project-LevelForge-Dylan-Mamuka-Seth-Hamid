@@ -1,3 +1,4 @@
+
 /**
  * The level format shared by the game runtime, the editor and the API.
  * It is intentionally plain JSON so a level can be read, diffed and
@@ -7,7 +8,7 @@ export interface LevelData {
   formatVersion: number;
   tileSize: number;
   spawn: { x: number; y: number };
-  /** One string per row. '#' is a solid tile, '.' is empty space. */
+  /** One string per row: '#' is solid, '.' is empty, and '^' is a hazard. */
   rows: string[];
 }
 

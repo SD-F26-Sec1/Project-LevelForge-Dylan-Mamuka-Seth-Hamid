@@ -1,3 +1,4 @@
+
 import Phaser from "phaser";
 import type { LevelData } from "./level";
 
@@ -26,13 +27,21 @@ export class PlayScene extends Phaser.Scene {
     this.levelHeightPx = this.level.rows.length * tileSize;
 
     this.makeTexture("tile", tileSize, tileSize, 0x4a7ab5);
+    this.makeTexture("hazard", tileSize, tileSize, 0xe05252);
     this.makeTexture("player", Math.round(tileSize * 0.75), tileSize, 0xf2c14e);
 
     const solids = this.physics.add.staticGroup();
+    const hazards = this.physics.add.staticGroup();
+
     this.level.rows.forEach((row, y) => {
       for (let x = 0; x < row.length; x += 1) {
+        const tileX = x * tileSize + tileSize / 2;
+        const tileY = y * tileSize + tileSize / 2;
+
         if (row.charAt(x) === "#") {
-          solids.create(x * tileSize + tileSize / 2, y * tileSize + tileSize / 2, "tile");
+          solids.create(tileX, tileY, "tile");
+        } else if (row.charAt(x) === "^") {
+          hazards.create(tileX, tileY, "hazard");
         }
       }
     });
@@ -42,8 +51,13 @@ export class PlayScene extends Phaser.Scene {
       this.level.spawn.y * tileSize,
       "player",
     );
+
     this.player.setCollideWorldBounds(true);
     this.physics.add.collider(this.player, solids);
+
+    this.physics.add.overlap(this.player, hazards, () => {
+      this.respawn();
+    });
 
     this.physics.world.setBounds(0, 0, widthPx, this.levelHeightPx);
     this.cameras.main.setBounds(0, 0, widthPx, this.levelHeightPx);
@@ -75,6 +89,7 @@ export class PlayScene extends Phaser.Scene {
 
   private respawn(): void {
     const tileSize = this.level.tileSize;
+
     this.player.setVelocity(0, 0);
     this.player.setPosition(
       this.level.spawn.x * tileSize + tileSize / 2,
@@ -82,7 +97,12 @@ export class PlayScene extends Phaser.Scene {
     );
   }
 
-  private makeTexture(key: string, width: number, height: number, color: number): void {
+  private makeTexture(
+    key: string,
+    width: number,
+    height: number,
+    color: number,
+  ): void {
     const graphics = this.add.graphics();
     graphics.fillStyle(color, 1);
     graphics.fillRect(0, 0, width, height);
