@@ -10,21 +10,15 @@
 
 version: "1"
 
-services:
-
-  # -----------------------------------------------------------
-  # 1. Managed PostgreSQL 16 Database
-  # -----------------------------------------------------------
-  - type: postgres
-    name: levelforge-db
+databases:
+  - name: levelforge-db
     region: oregon
     plan: free
     databaseName: levelforge
-    ipAllowList: []   # Only internal service connections needed
+    ipAllowList: []
 
-  # -----------------------------------------------------------
-  # 2. Spring Boot Backend API (Web Service)
-  # -----------------------------------------------------------
+services:
+  # Spring Boot backend
   - type: web
     name: levelforge-backend
     runtime: docker
@@ -34,41 +28,33 @@ services:
     healthCheckPath: /api/levels
     autoDeploy: true
     envVars:
-      # Injected from the Postgres service above
       - key: DATABASE_URL
         fromDatabase:
           name: levelforge-db
           property: connectionString
-      # Injected from the static site URL below (for CORS)
       - key: LEVELFORGE_CORS_ALLOWED_ORIGIN
         fromService:
-          type: static
+          type: web
           name: levelforge-frontend
           property: url
       - key: JAVA_OPTS
         value: -Xmx256m
 
-  # -----------------------------------------------------------
-  # 3. Vite + Phaser Frontend (Static Site CDN)
-  # -----------------------------------------------------------
-  - type: static
+  # Vite + Phaser frontend
+  - type: web
     name: levelforge-frontend
+    runtime: static
     region: oregon
     plan: free
     rootDir: frontend
     buildCommand: npm install && npm run build
-    publishDir: dist
+    staticPublishPath: dist
     autoDeploy: true
     routes:
       - type: rewrite
         source: /*
         destination: /index.html
-    headers:
-      - path: /*
-        name: Cache-Control
-        value: public, max-age=0, must-revalidate
     envVars:
-      # Injected from the backend service URL
       - key: VITE_API_BASE
         fromService:
           type: web
