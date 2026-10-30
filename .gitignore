@@ -10,3 +10,10 @@ target/
 .vscode/
 *.iml
 .DS_Store
+
+# Environment files — keep secrets out of the repo
+.env
+.env.local
+.env.*.local
+!.env.example
+!frontend/.env.example
