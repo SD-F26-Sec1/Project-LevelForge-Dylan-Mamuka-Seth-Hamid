@@ -3,7 +3,11 @@ import Phaser from "phaser";
 import { PlayScene } from "./PlayScene";
 import { FALLBACK_LEVEL, type LevelData, type LevelDocument } from "./level";
 
-const API_BASE = "http://localhost:8080";
+// API_BASE is set at build time via the VITE_API_BASE environment variable.
+// On Render, the Blueprint injects this from the backend service URL.
+// Locally it falls back to the Spring Boot dev server on port 8080.
+const API_BASE: string =
+  (import.meta.env.VITE_API_BASE as string | undefined) ?? "http://localhost:8080";
 
 interface LoadResult {
   level: LevelData;
