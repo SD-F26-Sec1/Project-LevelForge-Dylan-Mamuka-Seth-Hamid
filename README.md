@@ -34,7 +34,8 @@ The project currently contains our proof of concept, which shows the full stack 
 - A **TypeScript + Phaser** frontend, bundled by Vite, renders a tile grid and runs arcade physics (running, jumping, collision, hazards with respawn).
 - A **Java + Spring Boot** backend exposes `GET /api/levels`, `GET /api/levels/{slug}` and `POST /api/levels`, storing level documents in **PostgreSQL** through Spring Data JPA.
 - The frontend loads the level from the backend at startup instead of hardcoding it, so the game runtime, the HTTP layer, and the database are all exercised in one run.
-- The level format is plain JSON (a tile size, a spawn point, and one string per row where `#` is solid, `.` is empty, and `X` is a hazard).
+- The level format is plain JSON (a tile size, a spawn point, and one string per row where `#` is solid, `.` is empty, and `^` is a hazard).
+- A **level editor** (Sprint 1) at `/#editor` lets you paint ground and spikes, place the spawn, checkpoints and a goal, make levels as long as you want, and undo/redo.
 
 ---
 
@@ -136,6 +137,13 @@ npm run build
 
 The built site is created in `frontend/dist/`.
 
+**Frontend unit tests** (Node's built-in test runner, no extra install needed):
+
+```bash
+cd frontend
+npm test
+```
+
 ---
 
 ## Run Instructions (Local Development)
@@ -173,7 +181,7 @@ npm install
 npm run dev
 ```
 
-Open **http://localhost:5173**.
+Open **http://localhost:5173** to play, or **http://localhost:5173/#editor** for the level editor.
 
 ---
 
@@ -198,9 +206,44 @@ Environment variables (`DATABASE_URL`, `LEVELFORGE_CORS_ALLOWED_ORIGIN`, `VITE_A
 
 - **Arrow keys:** move
 - **Up arrow or Space:** jump
-- **`X` tiles:** hazards — touching one respawns you at the start
+- **R:** restart the level
+- **Spikes (`^`) and pits:** touching spikes or falling off the bottom respawns you at your last checkpoint (or the start)
+- **Blue flags:** checkpoints. Touch one and it turns green; that's where you respawn now.
+- **Checkered flag:** the goal. Reaching it finishes the level and shows your time and deaths.
 
 The page shows where the level was loaded from before rendering it.
+
+## How to Use the Level Editor
+
+Open the **Level editor** tab (or go to `/#editor`).
+
+- **Left click or drag:** paint with the selected tool. **Right click or drag:** erase.
+- **Tools (keys 1 to 6):** Ground, Spikes, Erase, Spawn, Checkpoint, Goal
+- **Ctrl/Cmd+Z:** undo (a whole drag is one step). **Ctrl/Cmd+Shift+Z** or **Ctrl+Y:** redo.
+- **Scrolling:** mouse wheel, arrow keys, middle-click drag, or the bar under the level
+- **Level length:** painting near the right edge adds 20 columns automatically, and the **− 10 / + 10** buttons change it by hand (20 to 1000 columns)
+- **Clear:** reset to a blank level (can be undone)
+
+Rules that keep every level playable: there is only one goal (placing it again moves it), the spawn, checkpoints and goal never share a cell, and ground or spikes can't be painted over them. The info line under the toolbar warns when a level has no goal.
+
+For other features: `EditorScene.getLevel()` returns the current level as `LevelData` (for saving and playtesting), `EditorScene.loadLevel(level)` puts a level into the editor, and buttons can be added to the empty `#editor-actions` group in the toolbar.
+
+### Level format
+
+```json
+{
+  "formatVersion": 1,
+  "tileSize": 16,
+  "spawn": { "x": 2, "y": 18 },
+  "rows": ["....", "...", "####"],
+  "entities": [
+    { "type": "checkpoint", "x": 20, "y": 18 },
+    { "type": "goal", "x": 57, "y": 19 }
+  ]
+}
+```
+
+`rows` has one string per row (`#` ground, `^` spikes, `.` empty). `entities` is optional, so older levels without it still load.
 
 ---
 
@@ -250,8 +293,16 @@ frontend/                         Vite + TypeScript + Phaser client
   .env.example                    env var template (commit this; never .env.local)
   index.html
   src/main.ts                     reads API_BASE from VITE_API_BASE env var
-  src/PlayScene.ts                renders tiles, runs physics, handles hazards
+  src/PlayScene.ts                renders the level, runs physics, hazards, checkpoints and goal
+  src/EditorScene.ts              level editor: grid, painting, spawn, shortcuts
+  src/editorModel.ts              editor logic (place/erase/spawn/undo), no Phaser
+  src/editorToolbar.ts            HTML tool palette, undo/redo/clear, length, scroll bar
+  src/textures.ts                 procedurally drawn art (ground, spikes, flags, sky) shared by both scenes
+  src/entities.ts                 Entity base class with onTouch(); Checkpoint and Goal
+  src/playProgress.ts             respawn point, deaths, time and completion rules, no Phaser
   src/level.ts                    level format types and offline fallback
+  tests/editorModel.test.ts       unit tests for the editor logic (npm test)
+  tests/playProgress.test.ts      unit tests for checkpoint, respawn and goal rules
 
 render.yaml                       Render Blueprint (DB + backend + frontend)
 docker-compose.yml                PostgreSQL 16 for local development

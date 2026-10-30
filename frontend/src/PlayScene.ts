@@ -1,20 +1,30 @@
-
 import Phaser from "phaser";
 import type { LevelData } from "./level";
+import { TEX, addBackdrop, createLevelTextures, solidTexture, type Backdrop } from "./textures";
+import { Checkpoint, createEntity, type Entity, type PlayContext } from "./entities";
+import { PlayProgress } from "./playProgress";
 
 const MOVE_SPEED = 160;
 const JUMP_VELOCITY = -330;
 
 /**
  * Renders a level document and lets the player run and jump around it.
- * Tiles are drawn as generated textures so the proof of concept needs no
- * binary art assets.
+ *
+ * - Spikes and falling out of the level send the player back to the last
+ *   checkpoint they touched (or the spawn point).
+ * - Checkpoints and the goal are Entity objects that react in onTouch().
+ * - Reaching the goal ends the run and shows the time and death count.
+ * - R restarts the level at any time.
  */
-export class PlayScene extends Phaser.Scene {
+export class PlayScene extends Phaser.Scene implements PlayContext {
   private readonly level: LevelData;
   private player!: Phaser.Physics.Arcade.Sprite;
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
   private levelHeightPx = 0;
+  private backdrop!: Backdrop;
+  private progress!: PlayProgress;
+  private entities: Entity[] = [];
+  private hud!: Phaser.GameObjects.Text;
 
   constructor(level: LevelData) {
     super("play");
@@ -25,10 +35,10 @@ export class PlayScene extends Phaser.Scene {
     const tileSize = this.level.tileSize;
     const widthPx = this.level.rows[0].length * tileSize;
     this.levelHeightPx = this.level.rows.length * tileSize;
+    this.progress = new PlayProgress(this.level.spawn, this.time.now);
 
-    this.makeTexture("tile", tileSize, tileSize, 0x4a7ab5);
-    this.makeTexture("hazard", tileSize, tileSize, 0xe05252);
-    this.makeTexture("player", Math.round(tileSize * 0.75), tileSize, 0xf2c14e);
+    createLevelTextures(this, tileSize);
+    this.backdrop = addBackdrop(this);
 
     const solids = this.physics.add.staticGroup();
     const hazards = this.physics.add.staticGroup();
@@ -39,18 +49,18 @@ export class PlayScene extends Phaser.Scene {
         const tileY = y * tileSize + tileSize / 2;
 
         if (row.charAt(x) === "#") {
-          solids.create(tileX, tileY, "tile");
+          const above = y > 0 ? this.level.rows[y - 1].charAt(x) : ".";
+          solids.create(tileX, tileY, solidTexture(above));
         } else if (row.charAt(x) === "^") {
-          hazards.create(tileX, tileY, "hazard");
+          hazards.create(tileX, tileY, TEX.spikes);
         }
       }
     });
 
-    this.player = this.physics.add.sprite(
-      this.level.spawn.x * tileSize + tileSize / 2,
-      this.level.spawn.y * tileSize,
-      "player",
-    );
+    this.entities = (this.level.entities ?? []).map((data) => createEntity(this, data, tileSize));
+
+    const start = this.cellToPlayerPosition(this.level.spawn);
+    this.player = this.physics.add.sprite(start.x, start.y, TEX.player).setDepth(5);
 
     this.player.setCollideWorldBounds(true);
     this.physics.add.collider(this.player, solids);
@@ -59,14 +69,35 @@ export class PlayScene extends Phaser.Scene {
       this.respawn();
     });
 
+    this.entities.forEach((entity) => {
+      this.physics.add.overlap(this.player, entity.sprite, () => entity.onTouch(this));
+    });
+
+    // No floor on the world bounds, so falling into a pit leaves the level
+    // and triggers a respawn instead of landing on an invisible floor.
     this.physics.world.setBounds(0, 0, widthPx, this.levelHeightPx);
+    this.physics.world.setBoundsCollision(true, true, true, false);
     this.cameras.main.setBounds(0, 0, widthPx, this.levelHeightPx);
     this.cameras.main.startFollow(this.player, true, 0.1, 0.1);
 
     this.cursors = this.input.keyboard!.createCursorKeys();
+    this.input.keyboard!.on("keydown-R", () => this.scene.restart());
+
+    this.hud = this.add
+      .text(8, 6, "", { fontFamily: "system-ui, sans-serif", fontSize: "12px", color: "#e6e8ee" })
+      .setScrollFactor(0)
+      .setDepth(20)
+      .setShadow(1, 1, "#000000", 0);
   }
 
   update(): void {
+    this.backdrop.update(this.cameras.main);
+    this.updateHud();
+
+    if (this.progress.completed) {
+      return;
+    }
+
     const body = this.player.body as Phaser.Physics.Arcade.Body;
 
     if (this.cursors.left.isDown) {
@@ -87,26 +118,87 @@ export class PlayScene extends Phaser.Scene {
     }
   }
 
-  private respawn(): void {
-    const tileSize = this.level.tileSize;
+  // ---------- PlayContext, called by entities ----------
 
-    this.player.setVelocity(0, 0);
-    this.player.setPosition(
-      this.level.spawn.x * tileSize + tileSize / 2,
-      this.level.spawn.y * tileSize,
-    );
+  activateCheckpoint(checkpoint: Checkpoint): boolean {
+    if (!this.progress.touchCheckpoint(checkpoint.x, checkpoint.y)) {
+      return false;
+    }
+    // Only one checkpoint is active at a time.
+    this.entities.forEach((entity) => {
+      if (entity instanceof Checkpoint && entity !== checkpoint) entity.deactivate();
+    });
+    return true;
   }
 
-  private makeTexture(
-    key: string,
-    width: number,
-    height: number,
-    color: number,
-  ): void {
-    const graphics = this.add.graphics();
-    graphics.fillStyle(color, 1);
-    graphics.fillRect(0, 0, width, height);
-    graphics.generateTexture(key, width, height);
-    graphics.destroy();
+  completeLevel(): void {
+    if (!this.progress.reachGoal(this.time.now)) {
+      return;
+    }
+    this.player.setVelocity(0, 0);
+    (this.player.body as Phaser.Physics.Arcade.Body).setAllowGravity(false);
+    this.showCompleteBanner();
+  }
+
+  // ---------- helpers ----------
+
+  private respawn(): void {
+    if (this.progress.completed) return;
+    const point = this.cellToPlayerPosition(this.progress.die());
+    this.player.setVelocity(0, 0);
+    this.player.setPosition(point.x, point.y);
+    this.cameras.main.flash(120, 224, 82, 82);
+  }
+
+  private cellToPlayerPosition(cell: { x: number; y: number }): { x: number; y: number } {
+    const tileSize = this.level.tileSize;
+    return { x: cell.x * tileSize + tileSize / 2, y: cell.y * tileSize };
+  }
+
+  private updateHud(): void {
+    const seconds = this.progress.elapsedSeconds(this.time.now).toFixed(1);
+    const hasGoal = (this.level.entities ?? []).some((e) => e.type === "goal");
+    const goalHint = hasGoal ? "" : "   (this level has no goal)";
+    this.hud.setText(`Time ${seconds}s   Deaths ${this.progress.deaths}   R to restart${goalHint}`);
+  }
+
+  private showCompleteBanner(): void {
+    const { width, height } = this.scale;
+    const seconds = this.progress.elapsedSeconds(this.time.now).toFixed(1);
+    const deaths = this.progress.deaths;
+
+    const panel = this.add
+      .rectangle(width / 2, height / 2, 300, 110, 0x12151d, 0.88)
+      .setStrokeStyle(2, 0xf2c14e)
+      .setScrollFactor(0)
+      .setDepth(30);
+    const title = this.add
+      .text(width / 2, height / 2 - 22, "Level complete!", {
+        fontFamily: "system-ui, sans-serif",
+        fontSize: "24px",
+        fontStyle: "bold",
+        color: "#f2c14e",
+      })
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(31);
+    const details = this.add
+      .text(
+        width / 2,
+        height / 2 + 18,
+        `${seconds}s · ${deaths} death${deaths === 1 ? "" : "s"}\nPress R to play again`,
+        { fontFamily: "system-ui, sans-serif", fontSize: "14px", color: "#e6e8ee", align: "center" },
+      )
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(31);
+
+    this.tweens.add({
+      targets: [panel, title, details],
+      scale: { from: 0.8, to: 1 },
+      alpha: { from: 0, to: 1 },
+      duration: 250,
+      ease: "Back.Out",
+    });
   }
 }
