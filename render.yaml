@@ -1,12 +1,3 @@
-# =============================================================
-# Render Blueprint — LevelForge Full-Stack Deployment
-# Author: Hamid Damala (Deployment + Release Lead)
-#
-# Three services provisioned automatically:
-#   1. Managed PostgreSQL database (levelforge-db)
-#   2. Spring Boot backend web service (levelforge-backend)
-#   3. Vite/Phaser frontend static site (levelforge-frontend)
-# =============================================================
 
 version: "1"
 
@@ -33,19 +24,13 @@ services:
           name: levelforge-db
           property: connectionString
       - key: LEVELFORGE_CORS_ALLOWED_ORIGIN
-        fromService:
-          type: web
-          name: levelforge-frontend
-          property: url
+        value: https://levelforge-frontend.onrender.com
       - key: JAVA_OPTS
         value: -Xmx256m
 
   # Vite + Phaser frontend
-  - type: web
+  - type: static
     name: levelforge-frontend
-    runtime: static
-    region: oregon
-    plan: free
     rootDir: frontend
     buildCommand: npm install && npm run build
     staticPublishPath: dist
@@ -59,4 +44,4 @@ services:
         fromService:
           type: web
           name: levelforge-backend
-          property: url
+          property: host
