@@ -10,6 +10,20 @@ export interface LevelData {
   spawn: { x: number; y: number };
   /** One string per row: '#' is solid, '.' is empty, and '^' is a hazard. */
   rows: string[];
+  /**
+   * Objects placed on top of the tile grid. Optional so older levels without
+   * entities still load. A level has at most one goal.
+   */
+  entities?: LevelEntity[];
+}
+
+export type EntityType = "checkpoint" | "goal";
+
+/** A checkpoint or goal at a grid cell (x = column, y = row). */
+export interface LevelEntity {
+  type: EntityType;
+  x: number;
+  y: number;
 }
 
 /** Shape of the JSON returned by GET /api/levels/{slug}. */

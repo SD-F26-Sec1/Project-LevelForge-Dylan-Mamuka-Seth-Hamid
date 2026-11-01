@@ -1,3 +1,4 @@
+
 package edu.temple.levelforge.web;
 
 import edu.temple.levelforge.dto.UserBodyDto;
@@ -38,7 +39,18 @@ public class AuthController {
 
     @PostMapping("/login")
     public ResponseEntity<?> login(@RequestBody UserBodyDto user) {
-        // TODO: implement login logic
-        return ResponseEntity.status(HttpStatus.NOT_IMPLEMENTED).build();
+        var existingUser = users.findByUsername(user.username());
+
+        if (existingUser.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+
+        User storedUser = existingUser.get();
+
+        if (!encoder.matches(user.password(), storedUser.getPasswordHash())) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+
+        return ResponseEntity.ok().build();
     }
 }

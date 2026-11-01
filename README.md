@@ -1,6 +1,6 @@
 # LevelForge
 
-LevelForge is a browser-based 2D platformer featuring a tile-based game environment. Players can explore sample levels, move through platforms, jump, and avoid hazards. The project is being developed toward a complete level creation and sharing platform, where users will eventually be able to build, publish, and play custom levels directly in their browser.
+LevelForge is a browser-based 2D platformer featuring a tile-based game environment. Players can explore levels, move through platforms, jump, and avoid hazards. The project is being developed toward a complete level creation and sharing platform, where users will eventually be able to build, publish, and play custom levels directly in their browser.
 
 Final project for CIS 3296 Software Design, Temple University, Fall 2026.
 
@@ -19,7 +19,7 @@ Final project for CIS 3296 Software Design, Temple University, Fall 2026.
 
 Creating platformer levels can be expensive or difficult for people without experience using game development tools. LevelForge aims to make platformer game design more accessible by providing a browser-based environment for playing and eventually creating custom levels.
 
-The project uses a JSON-based level format shared between the backend and frontend. This provides a foundation for future level editing, storage, and sharing functionality.
+The project uses a JSON-based level format shared between the backend and frontend. This provides a foundation for level editing, storage, and sharing.
 
 ## Current Status
 
@@ -30,6 +30,7 @@ The current implementation includes:
 - A TypeScript and Phaser frontend bundled with Vite.
 - A tile-based 2D platformer with player movement and jumping.
 - Platform collisions and hazard tiles that respawn the player when touched.
+- Checkpoints and a goal in the level editor/gameplay flow.
 - A Java and Spring Boot backend providing REST API endpoints.
 - PostgreSQL database integration through Spring Data JPA.
 - Sample levels stored in PostgreSQL and retrieved through the backend API.
@@ -43,10 +44,7 @@ The current implementation includes:
 | GET | `/api/levels/{slug}` | Retrieves a specific level by its slug |
 | POST | `/api/levels` | Saves a level |
 
-The deployed API currently returns sample level records, including:
-
-- `sample-hazards`
-- `sample-hazards-2`
+The deployed API currently returns sample level records, including `sample-hazards` and `sample-hazards-2`.
 
 The backend root URL does not serve a webpage. Use the `/api/levels` endpoint to access the API.
 
@@ -58,6 +56,7 @@ Levels are stored as JSON documents containing:
 - `tileSize`: Size of each tile.
 - `spawn`: Player starting position.
 - `rows`: Array of strings representing the level layout.
+- `entities`: Optional checkpoint and goal locations.
 
 Tile symbols:
 
@@ -69,8 +68,6 @@ Tile symbols:
 
 The following features are planned for future development:
 
-- Level editor with a tile palette and drag-and-drop placement.
-- Undo functionality and level playtesting.
 - User accounts and login.
 - Publishing levels to a public gallery with shareable links.
 - Browsing, searching, and rating levels.
@@ -153,7 +150,6 @@ Then clone the repository:
 
 ```bash
 git clone https://github.com/SD-F26-Sec1/Project-LevelForge-Dylan-Mamuka-Seth-Hamid.git
-
 cd Project-LevelForge-Dylan-Mamuka-Seth-Hamid
 ```
 
@@ -190,6 +186,13 @@ The production build is created in:
 frontend/dist/
 ```
 
+Run frontend unit tests with Node's built-in test runner:
+
+```bash
+cd frontend
+npm test
+```
+
 ## Run Instructions (Local Development)
 
 Make sure Docker Desktop is running. Use three terminal tabs from the repository folder.
@@ -205,6 +208,8 @@ This starts PostgreSQL 16 on port `5432` using the local development database co
 The default local credentials are for development only. Never use them as production credentials or commit production passwords to GitHub.
 
 ### 2. Start the Backend
+
+In a separate terminal tab, from the repository root:
 
 ```bash
 cd backend
@@ -227,7 +232,7 @@ curl http://localhost:8080/api/levels
 
 ### 3. Start the Frontend
 
-Open another terminal tab:
+Open another terminal tab, from the repository root:
 
 ```bash
 cd frontend
@@ -235,9 +240,7 @@ npm install
 npm run dev
 ```
 
-Open the local development site:
-
-http://localhost:5173
+Open **http://localhost:5173** to play, or **http://localhost:5173/#editor** for the level editor.
 
 ## ☁️ Production Deployment on Render
 
@@ -286,11 +289,46 @@ These values must be configured in Render. Database passwords and other secrets 
 
 ## How to Play
 
-- Arrow keys: Move the player.
-- Up arrow or Space: Jump.
-- `^` tiles: Hazards. Touching one respawns the player at the starting position.
+- **Arrow keys:** Move.
+- **Up arrow or Space:** Jump.
+- **R:** Restart the level.
+- **Spikes (`^`) and pits:** Touching spikes or falling off the bottom respawns you at your last checkpoint (or the start).
+- **Blue flags:** Checkpoints. Touch one and it turns green; that's where you respawn now.
+- **Checkered flag:** The goal. Reaching it finishes the level and shows your time and deaths.
 
-The current proof of concept focuses on playing sample levels. The full level editor and public level-sharing features are planned for future development.
+The current proof of concept focuses on playing sample levels and using the level editor. Public level-sharing features are planned for future development.
+
+## How to Use the Level Editor
+
+Open the **Level Editor** tab or go to `/#editor`.
+
+- **Left click or drag:** Paint with the selected tool. **Right click or drag:** Erase.
+- **Tools (keys 1 to 6):** Ground, Spikes, Erase, Spawn, Checkpoint, Goal.
+- **Ctrl/Cmd+Z:** Undo (a whole drag is one step). **Ctrl/Cmd+Shift+Z** or **Ctrl+Y:** Redo.
+- **Scrolling:** Mouse wheel, arrow keys, middle-click drag, or the bar under the level.
+- **Level length:** Painting near the right edge adds 20 columns automatically, and the **− 10 / + 10** buttons change it by hand (20 to 1000 columns).
+- **Clear:** Reset to a blank level (can be undone).
+
+Rules that keep every level playable: there is only one goal (placing it again moves it), the spawn, checkpoints, and goal never share a cell, and ground or spikes cannot be painted over them. The info line under the toolbar warns when a level has no goal.
+
+For integration, `EditorScene.getLevel()` returns the current level as `LevelData` (for saving and playtesting), and `EditorScene.loadLevel(level)` loads a level into the editor. Buttons can be added to the empty `#editor-actions` group in the toolbar.
+
+### Level Format Example
+
+```json
+{
+  "formatVersion": 1,
+  "tileSize": 16,
+  "spawn": { "x": 2, "y": 18 },
+  "rows": ["....", "...", "####"],
+  "entities": [
+    { "type": "checkpoint", "x": 20, "y": 18 },
+    { "type": "goal", "x": 57, "y": 19 }
+  ]
+}
+```
+
+`rows` has one string per row (`#` ground, `^` spikes, `.` empty). `entities` is optional, so older levels without it still load.
 
 ## Stopping Everything (Local Development)
 
@@ -345,7 +383,16 @@ frontend/
   src/
     main.ts
     PlayScene.ts
+    EditorScene.ts
+    editorModel.ts
+    editorToolbar.ts
+    textures.ts
+    entities.ts
+    playProgress.ts
     level.ts
+  tests/
+    editorModel.test.ts
+    playProgress.test.ts
 
 render.yaml
 docker-compose.yml

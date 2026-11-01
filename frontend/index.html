@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>LevelForge proof of concept</title>
+    <title>LevelForge</title>
     <style>
       body {
         margin: 0;
@@ -12,7 +12,7 @@
         color: #e6e8ee;
         font-family: system-ui, sans-serif;
       }
-      main { max-width: 680px; margin: 0 auto; }
+      main { max-width: 720px; margin: 0 auto; }
       h1 { font-size: 20px; margin: 0 0 4px; }
       p { font-size: 14px; color: #a8adbd; margin: 0 0 16px; }
       #status {
@@ -24,17 +24,70 @@
         margin-bottom: 12px;
       }
       #game canvas { border-radius: 6px; display: block; }
+      nav { display: flex; gap: 8px; margin: 0 0 12px; }
+      nav a {
+        color: #a8adbd;
+        text-decoration: none;
+        font-size: 14px;
+        padding: 4px 10px;
+        border-radius: 6px;
+        background: #1d2230;
+      }
+      nav a.active { color: #12151d; background: #f2c14e; }
+      #editor-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 10px; }
+      #editor-toolbar[hidden] { display: none; }
+      .toolbar-group { display: flex; gap: 4px; }
+      .toolbar-group:empty { display: none; }
+      #editor-toolbar button {
+        font: inherit;
+        font-size: 13px;
+        color: #e6e8ee;
+        background: #1d2230;
+        border: 1px solid #2c3345;
+        border-radius: 6px;
+        padding: 5px 10px;
+        cursor: pointer;
+      }
+      #editor-toolbar button:hover:not(:disabled) { border-color: #4a7ab5; }
+      #editor-toolbar button.active { background: #4a7ab5; border-color: #4a7ab5; }
+      #editor-toolbar button:disabled { opacity: 0.4; cursor: default; }
+      #editor-toolbar button { display: inline-flex; align-items: center; gap: 6px; }
+      .swatch {
+        width: 10px;
+        height: 10px;
+        border-radius: 2px;
+        display: inline-block;
+        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+      }
+      .swatch-erase { box-shadow: inset 0 0 0 1px #ff6b6b; }
+      kbd {
+        font: inherit;
+        font-size: 11px;
+        color: #a8adbd;
+        background: #12151d;
+        border-radius: 4px;
+        padding: 0 4px;
+      }
+      #editor-toolbar button.active kbd { color: #e6e8ee; background: rgba(0, 0, 0, 0.25); }
+      .toolbar-label { font-size: 13px; color: #a8adbd; align-self: center; padding: 0 4px; }
+      #editor-info { flex-basis: 100%; font-size: 12px; color: #a8adbd; }
+      #editor-info.warning { color: #f2c14e; }
+      #editor-scroll { width: 640px; margin: 8px 0 0; accent-color: #4a7ab5; }
+      #editor-scroll[hidden] { display: none; }
     </style>
   </head>
   <body>
     <main>
-      <h1>LevelForge proof of concept</h1>
-      <p>
-        Arrow keys to move, up arrow or space to jump. The level geometry is
-        fetched from the Spring Boot API at startup, not hardcoded in the client.
-      </p>
+      <h1>LevelForge</h1>
+      <nav>
+        <a href="#" data-mode="play">Play</a>
+        <a href="#editor" data-mode="editor">Level editor</a>
+      </nav>
+      <p id="instructions"></p>
       <div id="status">Loading level...</div>
+      <div id="editor-toolbar" hidden></div>
       <div id="game"></div>
+      <input id="editor-scroll" type="range" aria-label="Scroll the level" hidden />
     </main>
     <script type="module" src="/src/main.ts"></script>
   </body>
