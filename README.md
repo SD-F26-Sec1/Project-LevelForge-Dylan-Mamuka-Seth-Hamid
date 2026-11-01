@@ -1,133 +1,178 @@
 # LevelForge
 
-LevelForge is a browser-based 2D platformer with a built-in level editor and level sharing. Players can build their own levels from premade tiles and assets, publish them to a public gallery, and play levels made by other creators — all without installing anything beyond a web browser.
+LevelForge is a browser-based 2D platformer featuring a tile-based game environment. Players can explore levels, move through platforms, jump, and avoid hazards. The project is being developed toward a complete level creation and sharing platform, where users will eventually be able to build, publish, and play custom levels directly in their browser.
 
-Final project for **CIS 3296 Software Design**, Temple University, Fall 2026.
+Final project for CIS 3296 Software Design, Temple University, Fall 2026.
 
 **Team 4:** Dylan Lanza · Mamuka Kvezereli · Seth Hoong · Hamid Damala
-
----
 
 ## 🔗 Project Links
 
 | Resource | Link |
 |---|---|
-| **Live Demo** | https://levelforge-frontend.onrender.com *(available after v0.1.0 deploy)* |
-| **Latest Release** | [Releases page](https://github.com/SD-F26-Sec1/Project-LevelForge-Dylan-Mamuka-Seth-Hamid/releases) |
-| **Project Board** | [GitHub Project Board #11](https://github.com/orgs/SD-F26-Sec1/projects/11) |
-| **Backend Health** | https://levelforge-backend.onrender.com/api/levels |
-
----
+| Live Demo | [LevelForge on Render](https://levelforge-frontend.onrender.com) |
+| Latest Release | [GitHub Releases](https://github.com/SD-F26-Sec1/Project-LevelForge-Dylan-Mamuka-Seth-Hamid/releases) |
+| Project Board | [LevelForge Project Board](https://github.com/orgs/SD-F26-Sec1/projects/11) |
+| Backend API | [LevelForge API](https://levelforge-backend.onrender.com/api/levels) |
 
 ## Project Description
 
-Tools for making platformer levels either cost money (like Super Mario Maker) or take a long time to learn (like full game engines). LevelForge is aimed at casual gamers who want to try level design without that barrier.
+Creating platformer levels can be expensive or difficult for people without experience using game development tools. LevelForge aims to make platformer game design more accessible by providing a browser-based environment for playing and eventually creating custom levels.
 
-Every level is stored as a single JSON document, so one data model drives the editor, the game runtime, and the gallery.
-
----
+The project uses a JSON-based level format shared between the backend and frontend. This provides a foundation for level editing, storage, and sharing.
 
 ## Current Status
 
-The project currently contains our proof of concept, which shows the full stack working together:
+LevelForge currently has a deployed proof of concept demonstrating the frontend, backend, and database working together.
 
-- A **TypeScript + Phaser** frontend, bundled by Vite, renders a tile grid and runs arcade physics (running, jumping, collision, hazards with respawn).
-- A **Java + Spring Boot** backend exposes `GET /api/levels`, `GET /api/levels/{slug}` and `POST /api/levels`, storing level documents in **PostgreSQL** through Spring Data JPA.
-- The frontend loads the level from the backend at startup instead of hardcoding it, so the game runtime, the HTTP layer, and the database are all exercised in one run.
-- The level format is plain JSON (a tile size, a spawn point, and one string per row where `#` is solid, `.` is empty, and `^` is a hazard).
-- A **level editor** (Sprint 1) at `/#editor` lets you paint ground and spikes, place the spawn, checkpoints and a goal, make levels as long as you want, and undo/redo.
+The current implementation includes:
 
----
+- A TypeScript and Phaser frontend bundled with Vite.
+- A tile-based 2D platformer with player movement and jumping.
+- Platform collisions and hazard tiles that respawn the player when touched.
+- Checkpoints and a goal in the level editor/gameplay flow.
+- A Java and Spring Boot backend providing REST API endpoints.
+- PostgreSQL database integration through Spring Data JPA.
+- Sample levels stored in PostgreSQL and retrieved through the backend API.
+- Frontend and backend services deployed on Render, with a PostgreSQL database.
+
+### Backend API Endpoints
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/api/levels` | Retrieves all saved levels |
+| GET | `/api/levels/{slug}` | Retrieves a specific level by its slug |
+| POST | `/api/levels` | Saves a level |
+
+The deployed API currently returns sample level records, including `sample-hazards` and `sample-hazards-2`.
+
+The backend root URL does not serve a webpage. Use the `/api/levels` endpoint to access the API.
+
+### Level Format
+
+Levels are stored as JSON documents containing:
+
+- `formatVersion`: Version of the level format.
+- `tileSize`: Size of each tile.
+- `spawn`: Player starting position.
+- `rows`: Array of strings representing the level layout.
+- `entities`: Optional checkpoint and goal locations.
+
+Tile symbols:
+
+- `#` — Solid platform or ground.
+- `.` — Empty space.
+- `^` — Hazard tile.
 
 ## Planned Features
 
-- Level editor with a tile palette, drag-and-drop placement, undo, and playtesting
-- User accounts and login
-- Publishing levels to a public gallery with shareable links
-- Browsing, searching, and rating levels
-- Reporting levels and moderation tools
-- Custom asset uploads (later sprint)
+The following features are planned for future development:
 
-See the [project board](https://github.com/orgs/SD-F26-Sec1/projects/11) for current priorities.
+- User accounts and login.
+- Publishing levels to a public gallery with shareable links.
+- Browsing, searching, and rating levels.
+- Reporting levels and moderation tools.
+- Custom asset uploads.
 
----
+See the [LevelForge Project Board](https://github.com/orgs/SD-F26-Sec1/projects/11) for current development priorities.
 
 ## 📦 Releases
 
-### [v0.1.0 — Proof of Concept Deployment (Walking Skeleton)](https://github.com/SD-F26-Sec1/Project-LevelForge-Dylan-Mamuka-Seth-Hamid/releases/tag/v0.1.0)
-- Full-stack deployed to Render via `render.yaml` Blueprint (PostgreSQL + Spring Boot backend + Vite/Phaser static site).
-- API URL moved to `VITE_API_BASE` environment variable — no hardcoded production URLs in source.
-- CORS origin moved to `LEVELFORGE_CORS_ALLOWED_ORIGIN` env var — no hardcoded origins in source.
-- Multi-stage `Dockerfile` for the backend (JDK 21 build → JRE 21 slim runtime, non-root user).
-- Secrets and `.env` files excluded via `.gitignore`; `.env.example` provided as a template.
-- Live demo: https://levelforge-frontend.onrender.com
+### v0.1.0 — Proof of Concept
 
----
+The first release establishes the initial deployed version of LevelForge.
+
+It includes:
+
+- Browser-based Phaser platformer.
+- Player movement, jumping, and platform collisions.
+- Hazard tiles with player respawning.
+- Spring Boot backend and REST API.
+- PostgreSQL database integration with sample levels.
+- Render deployment for the frontend and backend.
+
+**Live Demo:** https://levelforge-frontend.onrender.com
+
+**Release History:** [View all releases](https://github.com/SD-F26-Sec1/Project-LevelForge-Dylan-Mamuka-Seth-Hamid/releases)
 
 ## Installation
 
-You need the following installed before running the project.
+The following tools are required to run the project locally.
 
 | Tool | Version | Used for |
 |---|---|---|
-| Git | any recent | cloning the repo |
-| Node.js | 22 LTS (npm 10) | frontend |
-| JDK | 21 | backend |
-| Maven | 3.9 or newer | building the backend |
-| Docker Desktop | any recent | running PostgreSQL 16 |
+| Git | Recent version | Cloning the repository |
+| Node.js | 22 LTS | Frontend |
+| npm | 10 or newer | Frontend dependencies |
+| JDK | 21 | Backend |
+| Maven | 3.9 or newer | Building the backend |
+| Docker Desktop | Recent version | Running PostgreSQL locally |
 
-### macOS (with Homebrew)
+### macOS (Homebrew)
 
-If you don't have Homebrew, install it from https://brew.sh first.
+If Homebrew is not installed, install it from https://brew.sh.
 
 ```bash
 brew install openjdk@21 maven node@22
 brew install --cask docker-desktop
 
 sudo ln -sfn /opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk \
-             /Library/Java/JavaVirtualMachines/openjdk-21.jdk
+  /Library/Java/JavaVirtualMachines/openjdk-21.jdk
+
 echo 'export JAVA_HOME=$(/usr/libexec/java_home -v 21)' >> ~/.zshrc
 echo 'export PATH="$JAVA_HOME/bin:/opt/homebrew/opt/node@22/bin:$PATH"' >> ~/.zshrc
+
 source ~/.zshrc
 ```
 
 ### Windows and Linux
 
+Install the required tools using their official websites:
+
 - Node.js 22 LTS: https://nodejs.org
-- JDK 21: https://adoptium.net (Temurin 21)
+- JDK 21: https://adoptium.net
 - Maven: https://maven.apache.org/download.cgi
 - Docker Desktop: https://www.docker.com/products/docker-desktop/
 
-### Check your setup
+### Check Your Setup
+
+Run the following commands:
 
 ```bash
-java -version      # should say 21
-mvn -version       # should show "Java version: 21"
-node --version     # should say v22
+java -version
+mvn -version
+node --version
+npm --version
 docker --version
 ```
 
-Then clone the repo:
+Then clone the repository:
 
 ```bash
 git clone https://github.com/SD-F26-Sec1/Project-LevelForge-Dylan-Mamuka-Seth-Hamid.git
 cd Project-LevelForge-Dylan-Mamuka-Seth-Hamid
 ```
 
----
-
 ## Build Instructions
 
-**Backend** (produces a runnable jar):
+### Backend
+
+From the repository root:
 
 ```bash
 cd backend
 mvn clean package
 ```
 
-The jar is created at `backend/target/levelforge-backend-0.1.0.jar`.
+The runnable JAR is created in:
 
-**Frontend** (type-checks and produces a production build):
+```text
+backend/target/levelforge-backend-0.1.0.jar
+```
+
+### Frontend
+
+From the repository root:
 
 ```bash
 cd frontend
@@ -135,45 +180,59 @@ npm install
 npm run build
 ```
 
-The built site is created in `frontend/dist/`.
+The production build is created in:
 
-**Frontend unit tests** (Node's built-in test runner, no extra install needed):
+```text
+frontend/dist/
+```
+
+Run frontend unit tests with Node's built-in test runner:
 
 ```bash
 cd frontend
 npm test
 ```
 
----
-
 ## Run Instructions (Local Development)
 
-Make sure Docker Desktop is open, then use three terminal tabs from the repo folder.
+Make sure Docker Desktop is running. Use three terminal tabs from the repository folder.
 
-### 1. Start the database
+### 1. Start the Database
 
 ```bash
 docker compose up -d db
 ```
 
-This starts PostgreSQL 16 on port 5432 with database `levelforge`, user `levelforge`, password `levelforge`. These are **local development credentials only** — never committed as production secrets.
+This starts PostgreSQL 16 on port `5432` using the local development database configuration.
 
-### 2. Start the backend
+The default local credentials are for development only. Never use them as production credentials or commit production passwords to GitHub.
+
+### 2. Start the Backend
+
+In a separate terminal tab, from the repository root:
 
 ```bash
 cd backend
 mvn spring-boot:run
 ```
 
-The first run downloads dependencies (this may take a minute). Wait for `Started LevelForgeApplication`. The service runs on `http://localhost:8080`, creates the `levels` table if needed, and seeds one sample level.
+Wait for the Spring Boot application to finish starting.
 
-Check that it's up:
+The backend runs at:
 
-```bash
-curl http://localhost:8080/api/levels/sample-hazards
+```text
+http://localhost:8080
 ```
 
-### 3. Start the frontend
+Check the API:
+
+```bash
+curl http://localhost:8080/api/levels
+```
+
+### 3. Start the Frontend
+
+Open another terminal tab, from the repository root:
 
 ```bash
 cd frontend
@@ -183,52 +242,78 @@ npm run dev
 
 Open **http://localhost:5173** to play, or **http://localhost:5173/#editor** for the level editor.
 
----
-
 ## ☁️ Production Deployment on Render
 
-This repository includes a `render.yaml` Blueprint. To deploy the full stack in one click:
+The repository includes a `render.yaml` Blueprint configuration for deploying the project on Render.
 
-1. Log in to [dashboard.render.com](https://dashboard.render.com).
-2. Click **New +** → **Blueprint**.
-3. Select this repository.
-4. Render detects `render.yaml` and provisions:
-   - `levelforge-db` (PostgreSQL 16)
-   - `levelforge-backend` (Docker/Spring Boot web service)
-   - `levelforge-frontend` (Vite static site)
-5. Click **Apply**.
+The deployment consists of:
 
-Environment variables (`DATABASE_URL`, `LEVELFORGE_CORS_ALLOWED_ORIGIN`, `VITE_API_BASE`) are injected automatically between services — no manual secret entry required.
+| Resource | Render service |
+|---|---|
+| Database | `levelforge-db` |
+| Backend | `levelforge-backend` |
+| Frontend | `levelforge-frontend` |
 
----
+### Deployment Setup
+
+1. Log in at https://dashboard.render.com.
+2. Select **New + → Blueprint**.
+3. Connect your GitHub account if necessary.
+4. Select the LevelForge repository.
+5. Render detects the `render.yaml` file.
+6. Review the resources and apply the Blueprint.
+
+### Environment Variables
+
+The deployment uses environment variables to configure the database connection, frontend API address, and CORS settings.
+
+Backend variables:
+
+- `DB_HOST`
+- `DB_PORT`
+- `DB_NAME`
+- `DB_USER`
+- `DB_PASSWORD`
+- `LEVELFORGE_CORS_ALLOWED_ORIGIN`
+
+Frontend variable:
+
+- `VITE_API_BASE`
+
+These values must be configured in Render. Database passwords and other secrets should remain in Render's environment settings and must never be committed to GitHub.
+
+### Deployed URLs
+
+- Frontend: https://levelforge-frontend.onrender.com
+- Backend API: https://levelforge-backend.onrender.com/api/levels
 
 ## How to Play
 
-- **Arrow keys:** move
-- **Up arrow or Space:** jump
-- **R:** restart the level
-- **Spikes (`^`) and pits:** touching spikes or falling off the bottom respawns you at your last checkpoint (or the start)
-- **Blue flags:** checkpoints. Touch one and it turns green; that's where you respawn now.
-- **Checkered flag:** the goal. Reaching it finishes the level and shows your time and deaths.
+- **Arrow keys:** Move.
+- **Up arrow or Space:** Jump.
+- **R:** Restart the level.
+- **Spikes (`^`) and pits:** Touching spikes or falling off the bottom respawns you at your last checkpoint (or the start).
+- **Blue flags:** Checkpoints. Touch one and it turns green; that's where you respawn now.
+- **Checkered flag:** The goal. Reaching it finishes the level and shows your time and deaths.
 
-The page shows where the level was loaded from before rendering it.
+The current proof of concept focuses on playing sample levels and using the level editor. Public level-sharing features are planned for future development.
 
 ## How to Use the Level Editor
 
-Open the **Level editor** tab (or go to `/#editor`).
+Open the **Level Editor** tab or go to `/#editor`.
 
-- **Left click or drag:** paint with the selected tool. **Right click or drag:** erase.
-- **Tools (keys 1 to 6):** Ground, Spikes, Erase, Spawn, Checkpoint, Goal
-- **Ctrl/Cmd+Z:** undo (a whole drag is one step). **Ctrl/Cmd+Shift+Z** or **Ctrl+Y:** redo.
-- **Scrolling:** mouse wheel, arrow keys, middle-click drag, or the bar under the level
-- **Level length:** painting near the right edge adds 20 columns automatically, and the **− 10 / + 10** buttons change it by hand (20 to 1000 columns)
-- **Clear:** reset to a blank level (can be undone)
+- **Left click or drag:** Paint with the selected tool. **Right click or drag:** Erase.
+- **Tools (keys 1 to 6):** Ground, Spikes, Erase, Spawn, Checkpoint, Goal.
+- **Ctrl/Cmd+Z:** Undo (a whole drag is one step). **Ctrl/Cmd+Shift+Z** or **Ctrl+Y:** Redo.
+- **Scrolling:** Mouse wheel, arrow keys, middle-click drag, or the bar under the level.
+- **Level length:** Painting near the right edge adds 20 columns automatically, and the **− 10 / + 10** buttons change it by hand (20 to 1000 columns).
+- **Clear:** Reset to a blank level (can be undone).
 
-Rules that keep every level playable: there is only one goal (placing it again moves it), the spawn, checkpoints and goal never share a cell, and ground or spikes can't be painted over them. The info line under the toolbar warns when a level has no goal.
+Rules that keep every level playable: there is only one goal (placing it again moves it), the spawn, checkpoints, and goal never share a cell, and ground or spikes cannot be painted over them. The info line under the toolbar warns when a level has no goal.
 
-For other features: `EditorScene.getLevel()` returns the current level as `LevelData` (for saving and playtesting), `EditorScene.loadLevel(level)` puts a level into the editor, and buttons can be added to the empty `#editor-actions` group in the toolbar.
+For integration, `EditorScene.getLevel()` returns the current level as `LevelData` (for saving and playtesting), and `EditorScene.loadLevel(level)` loads a level into the editor. Buttons can be added to the empty `#editor-actions` group in the toolbar.
 
-### Level format
+### Level Format Example
 
 ```json
 {
@@ -245,70 +330,73 @@ For other features: `EditorScene.getLevel()` returns the current level as `Level
 
 `rows` has one string per row (`#` ground, `^` spikes, `.` empty). `entities` is optional, so older levels without it still load.
 
----
+## Stopping Everything (Local Development)
 
-## Stopping Everything (Local)
+Press `Ctrl + C` in the backend and frontend terminal tabs.
 
-Press `Ctrl + C` in the backend and frontend tabs, then:
+Then stop the database:
 
 ```bash
 docker compose down
 ```
 
----
-
 ## Contributing
 
-We use a branch and pull request workflow. Nobody pushes directly to `main`.
+We use a branch and pull request workflow. Team members should avoid pushing directly to `main`.
 
 ```bash
 git checkout main
 git pull
 git checkout -b your-branch-name
-# make changes
+
+# Make changes
 git add .
 git commit -m "Describe your change"
 git push -u origin your-branch-name
 ```
 
-Then open a pull request on GitHub and ask a teammate to review it. Link the PR to its issue on the project board and move the card as you work.
-
----
+Then open a pull request on GitHub and request a teammate review. Link the pull request to its corresponding issue on the project board.
 
 ## Project Layout
 
-```
-backend/                          Spring Boot service
-  Dockerfile                      Multi-stage Docker build (JDK 21 → JRE 21 slim)
+```text
+backend/
+  Dockerfile
   src/main/java/edu/temple/levelforge/
-    LevelForgeApplication.java    entry point
-    model/LevelDocument.java      JPA entity, stores level JSON
-    repo/LevelRepository.java     Spring Data repository
-    web/LevelController.java      REST endpoints
-    config/CorsConfig.java        reads CORS origin from env var
-    bootstrap/SampleLevelLoader.java  seeds the sample level
-  src/main/resources/application.properties  reads DB & CORS from env vars
+    LevelForgeApplication.java
+    model/
+      LevelDocument.java
+    repo/
+      LevelRepository.java
+    web/
+      LevelController.java
+    config/
+      CorsConfig.java
+    bootstrap/
+      SampleLevelLoader.java
+  src/main/resources/
+    application.properties
 
-frontend/                         Vite + TypeScript + Phaser client
-  .env.example                    env var template (commit this; never .env.local)
+frontend/
+  .env.example
   index.html
-  src/main.ts                     reads API_BASE from VITE_API_BASE env var
-  src/PlayScene.ts                renders the level, runs physics, hazards, checkpoints and goal
-  src/EditorScene.ts              level editor: grid, painting, spawn, shortcuts
-  src/editorModel.ts              editor logic (place/erase/spawn/undo), no Phaser
-  src/editorToolbar.ts            HTML tool palette, undo/redo/clear, length, scroll bar
-  src/textures.ts                 procedurally drawn art (ground, spikes, flags, sky) shared by both scenes
-  src/entities.ts                 Entity base class with onTouch(); Checkpoint and Goal
-  src/playProgress.ts             respawn point, deaths, time and completion rules, no Phaser
-  src/level.ts                    level format types and offline fallback
-  tests/editorModel.test.ts       unit tests for the editor logic (npm test)
-  tests/playProgress.test.ts      unit tests for checkpoint, respawn and goal rules
+  src/
+    main.ts
+    PlayScene.ts
+    EditorScene.ts
+    editorModel.ts
+    editorToolbar.ts
+    textures.ts
+    entities.ts
+    playProgress.ts
+    level.ts
+  tests/
+    editorModel.test.ts
+    playProgress.test.ts
 
-render.yaml                       Render Blueprint (DB + backend + frontend)
-docker-compose.yml                PostgreSQL 16 for local development
+render.yaml
+docker-compose.yml
 ```
-
----
 
 ## Pinned Versions
 
@@ -319,20 +407,38 @@ docker-compose.yml                PostgreSQL 16 for local development
 | TypeScript | 5.9.3 |
 | Spring Boot | 3.3.4 |
 | PostgreSQL | 16 |
-
----
+| Java | 21 |
 
 ## Troubleshooting
 
-- **`docker: command not found`** or "Cannot connect to the Docker daemon": Docker Desktop isn't installed or isn't open. Open it and wait for the whale icon to stop animating.
-- **"bundled fallback (backend unreachable)"**: The frontend couldn't reach `http://localhost:8080`. Make sure the backend is running and check the browser console.
-- **Backend fails with connection refused on port 5432**: The database isn't up yet. Check with `docker compose ps`.
-- **Wrong Java version**: Run `java -version` and `mvn -version` and confirm both report 21. Set `JAVA_HOME` if you have several JDKs.
-- **`node: command not found`** after Homebrew install: `node@22` isn't on your PATH. Run the `echo ... >> ~/.zshrc` lines from the macOS section, then open a new terminal.
-- **Port already in use**: Change `server.port` in `application.properties` (backend) or `server.port` in `vite.config.ts` (frontend). If you move the backend, update `VITE_API_BASE`.
+**Docker command not found or cannot connect to Docker daemon**
 
----
+Make sure Docker Desktop is installed and running.
+
+**Frontend cannot reach the backend**
+
+For local development, make sure the backend is running at `http://localhost:8080` and check the browser console.
+
+**Backend connection refused on port 5432**
+
+Make sure the local PostgreSQL container is running:
+
+```bash
+docker compose ps
+```
+
+**Wrong Java version**
+
+Run `java -version` and `mvn -version` to confirm Java 21 is being used. Set `JAVA_HOME` if multiple JDK versions are installed.
+
+**Node command not found after Homebrew installation**
+
+Make sure Node.js is included in your PATH. Re-run the PATH configuration commands from the macOS installation section if necessary.
+
+**Port already in use**
+
+Check whether another process is using the required port. The backend defaults to port `8080`, while the Vite development server defaults to port `5173`.
 
 ## License
 
-MIT for the code in this repository. Phaser is MIT licensed; Spring Boot is Apache 2.0.
+The code in this repository is intended to use the MIT License. Phaser is MIT licensed, and Spring Boot is licensed under Apache 2.0.
