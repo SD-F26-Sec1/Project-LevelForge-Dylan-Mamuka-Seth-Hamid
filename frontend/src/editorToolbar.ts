@@ -1,6 +1,8 @@
+
 import type { Tool } from "./editorModel";
 import { MAX_COLS, MIN_COLS } from "./editorModel";
 import { EditorEvents, type EditorScene } from "./EditorScene";
+import type { LevelDocument } from "./level";
 
 const TOOLS: { tool: Tool; label: string; key: string; swatch: string }[] = [
   { tool: "solid", label: "Ground", key: "1", swatch: "#4caf50" },
@@ -8,10 +10,32 @@ const TOOLS: { tool: Tool; label: string; key: string; swatch: string }[] = [
   { tool: "erase", label: "Erase", key: "3", swatch: "transparent" },
   { tool: "spawn", label: "Spawn", key: "4", swatch: "#f2c14e" },
   { tool: "checkpoint", label: "Checkpoint", key: "5", swatch: "#4aa3ff" },
-  { tool: "goal", label: "Goal", key: "6", swatch: "repeating-conic-gradient(#fff 0 25%, #1b1f2a 0 50%) 0 0 / 6px 6px" },
+  {
+    tool: "goal",
+    label: "Goal",
+    key: "6",
+    swatch:
+      "repeating-conic-gradient(#fff 0 25%, #1b1f2a 0 50%) 0 0 / 6px 6px",
+  },
 ];
 
 const LENGTH_STEP = 10;
+
+const PRELOADED_LEVEL_SLUGS = [
+  "sample-hazards",
+  "sample-hazards-2",
+  "sample-level-with-more-ground-hazards-and-achievable-ending",
+];
+
+const PRELOADED_LEVEL_NAMES = [
+  "sample level with more ground hazards and achievable ending",
+];
+
+export interface EditorToolbarActions {
+  listLevels(): Promise<LevelDocument[]>;
+  saveLevel(name: string): Promise<string>;
+  loadLevel(slug: string): Promise<void>;
+}
 
 function button(label: string, title: string): HTMLButtonElement {
   const el = document.createElement("button");
@@ -28,13 +52,11 @@ function group(label?: string): HTMLDivElement {
   return el;
 }
 
-/**
- * Builds the editor's HTML controls: the tool palette, undo/redo/clear, level
- * length, an info line and a scroll bar under the canvas. It also leaves an
- * empty #editor-actions group where other features (save, load, playtest)
- * can add their own buttons.
- */
-export function mountEditorToolbar(container: HTMLElement, scene: EditorScene): void {
+export function mountEditorToolbar(
+  container: HTMLElement,
+  scene: EditorScene,
+  actions: EditorToolbarActions,
+): void {
   container.innerHTML = "";
   container.hidden = false;
 
@@ -42,19 +64,24 @@ export function mountEditorToolbar(container: HTMLElement, scene: EditorScene): 
   const palette = group("Tile palette");
   palette.setAttribute("role", "radiogroup");
   const toolButtons = new Map<Tool, HTMLButtonElement>();
+
   for (const { tool, label, key, swatch } of TOOLS) {
     const el = button("", `${label} tool, shortcut ${key}`);
     const chip = document.createElement("span");
     chip.className = "swatch";
     chip.style.background = swatch;
+
     if (tool === "erase") chip.classList.add("swatch-erase");
+
     el.append(chip, `${label} `);
+
     const hint = document.createElement("kbd");
     hint.textContent = key;
     el.append(hint);
     el.dataset.tool = tool;
     el.setAttribute("role", "radio");
     el.addEventListener("click", () => scene.setTool(tool));
+
     toolButtons.set(tool, el);
     palette.append(el);
   }
@@ -64,49 +91,219 @@ export function mountEditorToolbar(container: HTMLElement, scene: EditorScene): 
   const undoBtn = button("Undo", "Undo (Ctrl/Cmd+Z)");
   const redoBtn = button("Redo", "Redo (Ctrl/Cmd+Shift+Z)");
   const clearBtn = button("Clear", "Clear the level");
+
   undoBtn.addEventListener("click", () => scene.undo());
   redoBtn.addEventListener("click", () => scene.redo());
+
   clearBtn.addEventListener("click", () => {
     if (window.confirm("Clear the whole level? You can undo this.")) {
       scene.clearLevel();
     }
   });
+
   history.append(undoBtn, redoBtn, clearBtn);
 
   // ----- length -----
   const length = group("Level length");
-  const shorterBtn = button(`− ${LENGTH_STEP}`, `Make the level ${LENGTH_STEP} columns shorter`);
-  const longerBtn = button(`+ ${LENGTH_STEP}`, `Make the level ${LENGTH_STEP} columns longer`);
+  const shorterBtn = button(
+    `− ${LENGTH_STEP}`,
+    `Make the level ${LENGTH_STEP} columns shorter`,
+  );
+  const longerBtn = button(
+    `+ ${LENGTH_STEP}`,
+    `Make the level ${LENGTH_STEP} columns longer`,
+  );
   const lengthLabel = document.createElement("span");
   lengthLabel.className = "toolbar-label";
+
   shorterBtn.addEventListener("click", () => {
     if (!scene.resizeLevel(scene.getStats().columns - LENGTH_STEP)) {
-      window.alert("Move the spawn point left first: the level can't be cut shorter than where the player starts.");
+      window.alert(
+        "Move the spawn point left first: the level can't be cut shorter than where the player starts.",
+      );
     }
   });
-  longerBtn.addEventListener("click", () => scene.resizeLevel(scene.getStats().columns + LENGTH_STEP));
+
+  longerBtn.addEventListener("click", () =>
+    scene.resizeLevel(scene.getStats().columns + LENGTH_STEP),
+  );
+
   length.append(shorterBtn, lengthLabel, longerBtn);
 
-  // ----- slot for save / load / playtest -----
-  const actions = group("Level actions");
-  actions.id = "editor-actions";
+  // ----- save and load -----
+  const actionsGroup = group("Level actions");
+  actionsGroup.id = "editor-actions";
+
+  const nameInput = document.createElement("input");
+  nameInput.type = "text";
+  nameInput.placeholder = "Level name";
+  nameInput.maxLength = 120;
+  nameInput.setAttribute("aria-label", "Level name");
+
+  // Prevent game keyboard controls from interfering with text input.
+  nameInput.addEventListener("keydown", (event) => {
+    event.stopPropagation();
+  });
+
+  const saveBtn = button("Save Level", "Save the current level");
+  const levelSelect = document.createElement("select");
+  levelSelect.setAttribute("aria-label", "Saved levels");
+  const loadBtn = button("Load Level", "Load the selected saved level");
+  const refreshBtn = button("↻", "Refresh saved levels");
+
+  const actionStatus = document.createElement("span");
+  actionStatus.className = "toolbar-label";
+  actionStatus.setAttribute("role", "status");
+
+  async function refreshLevels(selectSlug?: string): Promise<void> {
+    refreshBtn.disabled = true;
+    actionStatus.textContent = "Refreshing levels...";
+
+    try {
+      const levels = await actions.listLevels();
+
+      const customLevels = levels.filter((level) => {
+        const slug = level.slug.toLowerCase();
+        const name = level.name.trim().toLowerCase();
+
+        return (
+          !PRELOADED_LEVEL_SLUGS.includes(slug) &&
+          !PRELOADED_LEVEL_NAMES.includes(name)
+        );
+      });
+
+      levelSelect.innerHTML = "";
+
+      if (customLevels.length === 0) {
+        const option = document.createElement("option");
+        option.value = "";
+        option.textContent = "No saved levels yet";
+        levelSelect.append(option);
+      } else {
+        for (const level of customLevels) {
+          const option = document.createElement("option");
+          option.value = level.slug;
+          option.textContent = level.name;
+          levelSelect.append(option);
+        }
+
+        // Select the level that was just saved, if provided.
+        if (
+          selectSlug &&
+          customLevels.some((level) => level.slug === selectSlug)
+        ) {
+          levelSelect.value = selectSlug;
+        }
+      }
+
+      actionStatus.textContent = `${customLevels.length} saved level(s)`;
+    } catch (error) {
+      levelSelect.innerHTML = "";
+
+      const option = document.createElement("option");
+      option.value = "";
+      option.textContent = "Could not retrieve saved levels";
+      levelSelect.append(option);
+
+      actionStatus.textContent =
+        error instanceof Error
+          ? error.message
+          : "Could not retrieve saved levels";
+    } finally {
+      refreshBtn.disabled = false;
+      loadBtn.disabled = levelSelect.value === "";
+    }
+  }
+
+  saveBtn.addEventListener("click", async () => {
+    const name = nameInput.value.trim();
+
+    if (!name) {
+      actionStatus.textContent = "Enter a level name first.";
+      nameInput.focus();
+      return;
+    }
+
+    saveBtn.disabled = true;
+    actionStatus.textContent = "Saving...";
+
+    try {
+      const savedSlug = await actions.saveLevel(name);
+
+      // Refresh the list and select the level that was just saved.
+      await refreshLevels(savedSlug);
+
+      if (levelSelect.value === savedSlug) {
+        actionStatus.textContent = "Level saved successfully!";
+      }
+    } catch (error) {
+      actionStatus.textContent =
+        error instanceof Error ? error.message : "Could not save level";
+    } finally {
+      saveBtn.disabled = false;
+    }
+  });
+
+  loadBtn.addEventListener("click", async () => {
+    const slug = levelSelect.value;
+
+    if (!slug) {
+      actionStatus.textContent = "Select a level first.";
+      return;
+    }
+
+    loadBtn.disabled = true;
+    actionStatus.textContent = "Loading...";
+
+    try {
+      await actions.loadLevel(slug);
+      actionStatus.textContent = "Level loaded successfully!";
+    } catch (error) {
+      actionStatus.textContent =
+        error instanceof Error ? error.message : "Could not load level";
+    } finally {
+      loadBtn.disabled = levelSelect.value === "";
+    }
+  });
+
+  refreshBtn.addEventListener("click", () => {
+    void refreshLevels();
+  });
+
+  levelSelect.addEventListener("change", () => {
+    loadBtn.disabled = levelSelect.value === "";
+  });
+
+  actionsGroup.append(
+    nameInput,
+    saveBtn,
+    levelSelect,
+    loadBtn,
+    refreshBtn,
+    actionStatus,
+  );
 
   // ----- info line -----
   const info = document.createElement("div");
   info.id = "editor-info";
 
-  container.append(palette, history, length, actions, info);
+  container.append(palette, history, length, actionsGroup, info);
 
-  // ----- scroll bar under the canvas -----
-  const scroll = document.getElementById("editor-scroll") as HTMLInputElement | null;
+  // ----- scroll bar -----
+  const scroll = document.getElementById(
+    "editor-scroll",
+  ) as HTMLInputElement | null;
+
   if (scroll) {
     scroll.hidden = false;
     scroll.min = "0";
     scroll.step = "1";
-    scroll.addEventListener("input", () => scene.scrollToX(Number(scroll.value)));
+    scroll.addEventListener("input", () =>
+      scene.scrollToX(Number(scroll.value)),
+    );
   }
 
-  // ----- keep everything in sync with the scene -----
+  // ----- keep everything in sync -----
   const syncTool = (active: Tool) => {
     toolButtons.forEach((el, tool) => {
       const selected = tool === active;
@@ -114,6 +311,7 @@ export function mountEditorToolbar(container: HTMLElement, scene: EditorScene): 
       el.setAttribute("aria-checked", String(selected));
     });
   };
+
   const syncLevel = () => {
     const stats = scene.getStats();
     undoBtn.disabled = !scene.canUndo();
@@ -121,12 +319,18 @@ export function mountEditorToolbar(container: HTMLElement, scene: EditorScene): 
     shorterBtn.disabled = stats.columns <= MIN_COLS;
     longerBtn.disabled = stats.columns >= MAX_COLS;
     lengthLabel.textContent = `Length: ${stats.columns}`;
-    const checkpoints = `${stats.checkpoints} checkpoint${stats.checkpoints === 1 ? "" : "s"}`;
+
+    const checkpoints = `${stats.checkpoints} checkpoint${
+      stats.checkpoints === 1 ? "" : "s"
+    }`;
+
     info.textContent = stats.hasGoal
       ? `${checkpoints} · goal placed`
       : `${checkpoints} · no goal yet, place one with the Goal tool`;
+
     info.classList.toggle("warning", !stats.hasGoal);
   };
+
   const syncScroll = (scrollX: number, max: number) => {
     if (!scroll) return;
     scroll.max = String(Math.round(max));
@@ -137,7 +341,11 @@ export function mountEditorToolbar(container: HTMLElement, scene: EditorScene): 
   scene.events.on(EditorEvents.TOOL_CHANGED, syncTool);
   scene.events.on(EditorEvents.LEVEL_CHANGED, syncLevel);
   scene.events.on(EditorEvents.CAMERA_MOVED, syncScroll);
+
   syncTool(scene.getTool());
   syncLevel();
   syncScroll(0, scene.maxScroll());
+
+  // Retrieve saved levels when the toolbar first appears.
+  void refreshLevels();
 }
