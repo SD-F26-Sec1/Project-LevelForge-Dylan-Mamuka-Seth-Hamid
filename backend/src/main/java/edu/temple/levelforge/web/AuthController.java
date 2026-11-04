@@ -6,6 +6,8 @@ import edu.temple.levelforge.model.User;
 import edu.temple.levelforge.repo.UserRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.*;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -17,10 +19,12 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
     private final UserRepository users;
     private final PasswordEncoder encoder;
+    private final AuthenticationManager authenticationManager;
 
-    public AuthController(UserRepository users, PasswordEncoder encoder) {
+    public AuthController(UserRepository users, PasswordEncoder encoder, AuthenticationManager authenticationManager) {
         this.users = users;
         this.encoder = encoder;
+        this.authenticationManager = authenticationManager;
     }
 
     @PostMapping("/register")
@@ -39,18 +43,24 @@ public class AuthController {
 
     @PostMapping("/login")
     public ResponseEntity<?> login(@RequestBody UserBodyDto user) {
-        var existingUser = users.findByUsername(user.username());
-
-        if (existingUser.isEmpty()) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        try {
+            authenticationManager.authenticate(
+                    new UsernamePasswordAuthenticationToken(
+                            user.username(),
+                            user.password()
+                    )
+            );
+        } catch (AuthenticationException exception) {
+            return switch (exception) {
+                case DisabledException disabledException -> ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+                case LockedException lockedException -> ResponseEntity.status(HttpStatus.LOCKED).build();
+                case BadCredentialsException badCredentialsException ->
+                        ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+                default -> ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+            };
         }
 
-        User storedUser = existingUser.get();
-
-        if (!encoder.matches(user.password(), storedUser.getPasswordHash())) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
-        }
-
+        // TODO: Generate and pass a JWT to the client
         return ResponseEntity.ok().build();
     }
 }
