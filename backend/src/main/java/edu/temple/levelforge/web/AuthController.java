@@ -8,12 +8,12 @@ import edu.temple.levelforge.service.JwtService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.*;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -67,5 +67,14 @@ public class AuthController {
                 default -> ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
             };
         }
+    }
+
+    // test API endpoint to test if authentication works as expected
+    @GetMapping("/whoAmI")
+    public ResponseEntity<String> whoAmI() {
+        SecurityContext securityContext = SecurityContextHolder.getContext();
+        Authentication authentication = securityContext.getAuthentication();
+
+        return ResponseEntity.ok(authentication.getName());
     }
 }
