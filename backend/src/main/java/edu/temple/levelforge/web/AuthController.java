@@ -4,6 +4,7 @@ package edu.temple.levelforge.web;
 import edu.temple.levelforge.dto.UserBodyDto;
 import edu.temple.levelforge.model.User;
 import edu.temple.levelforge.repo.UserRepository;
+import edu.temple.levelforge.service.JwtService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.*;
@@ -20,11 +21,13 @@ public class AuthController {
     private final UserRepository users;
     private final PasswordEncoder encoder;
     private final AuthenticationManager authenticationManager;
+    private final JwtService jwtService;
 
-    public AuthController(UserRepository users, PasswordEncoder encoder, AuthenticationManager authenticationManager) {
+    public AuthController(UserRepository users, PasswordEncoder encoder, AuthenticationManager authenticationManager, JwtService jwtService) {
         this.users = users;
         this.encoder = encoder;
         this.authenticationManager = authenticationManager;
+        this.jwtService = jwtService;
     }
 
     @PostMapping("/register")
@@ -42,7 +45,7 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public ResponseEntity<?> login(@RequestBody UserBodyDto user) {
+    public ResponseEntity<String> login(@RequestBody UserBodyDto user) {
         try {
             authenticationManager.authenticate(
                     new UsernamePasswordAuthenticationToken(
@@ -50,6 +53,11 @@ public class AuthController {
                             user.password()
                     )
             );
+
+            // User is now authenticated, so we can trust it
+            String jwt = jwtService.generateToken(user.username());
+
+            return ResponseEntity.ok(jwt);
         } catch (AuthenticationException exception) {
             return switch (exception) {
                 case DisabledException disabledException -> ResponseEntity.status(HttpStatus.FORBIDDEN).build();
@@ -59,8 +67,5 @@ public class AuthController {
                 default -> ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
             };
         }
-
-        // TODO: Generate and pass a JWT to the client
-        return ResponseEntity.ok().build();
     }
 }
