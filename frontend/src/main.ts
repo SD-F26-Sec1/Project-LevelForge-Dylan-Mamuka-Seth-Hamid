@@ -8,6 +8,7 @@ import {
   type LevelData,
   type LevelDocument,
 } from "./level";
+import initializeAuthentication from "./authentication";
 
 const API_BASE: string =
   (import.meta.env.VITE_API_BASE as string | undefined) ??
@@ -244,3 +245,4 @@ function boot(): void {
 }
 
 boot();
+initializeAuthentication(API_BASE);
