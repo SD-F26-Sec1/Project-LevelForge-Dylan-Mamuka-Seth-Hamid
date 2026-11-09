@@ -35,6 +35,8 @@ export interface EditorToolbarActions {
   listLevels(): Promise<LevelDocument[]>;
   saveLevel(name: string): Promise<string>;
   loadLevel(slug: string): Promise<void>;
+  /** Saves and publishes the level, then returns its share link. */
+  publishLevel(name: string): Promise<string>;
 }
 
 function button(label: string, title: string): HTMLButtonElement {
@@ -151,6 +153,41 @@ export function mountEditorToolbar(
   const loadBtn = button("Load Level", "Load the selected saved level");
   const refreshBtn = button("↻", "Refresh saved levels");
 
+  const publishBtn = button(
+    "Publish",
+    "Save this level, make it public and get a link to share",
+  );
+
+  // ----- share link (shown after publishing) -----
+  const shareGroup = group("Share link");
+  shareGroup.id = "editor-share";
+  shareGroup.hidden = true;
+
+  const shareInput = document.createElement("input");
+  shareInput.type = "text";
+  shareInput.readOnly = true;
+  shareInput.setAttribute("aria-label", "Share link");
+  shareInput.addEventListener("focus", () => shareInput.select());
+  shareInput.addEventListener("keydown", (event) => event.stopPropagation());
+
+  const copyBtn = button("Copy link", "Copy the share link");
+  const openLink = document.createElement("a");
+  openLink.textContent = "Play it";
+  openLink.className = "toolbar-link";
+
+  copyBtn.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(shareInput.value);
+      copyBtn.textContent = "Copied!";
+    } catch {
+      shareInput.focus();
+      copyBtn.textContent = "Press Ctrl/Cmd+C";
+    }
+    window.setTimeout(() => (copyBtn.textContent = "Copy link"), 2000);
+  });
+
+  shareGroup.append(shareInput, copyBtn, openLink);
+
   const actionStatus = document.createElement("span");
   actionStatus.className = "toolbar-label";
   actionStatus.setAttribute("role", "status");
@@ -266,6 +303,38 @@ export function mountEditorToolbar(
     }
   });
 
+  publishBtn.addEventListener("click", async () => {
+    const name = nameInput.value.trim();
+
+    if (!name) {
+      actionStatus.textContent = "Enter a level name first.";
+      nameInput.focus();
+      return;
+    }
+
+    publishBtn.disabled = true;
+    saveBtn.disabled = true;
+    actionStatus.textContent = "Publishing...";
+
+    try {
+      const link = await actions.publishLevel(name);
+
+      shareInput.value = link;
+      openLink.href = link;
+      shareGroup.hidden = false;
+
+      const slug = new URL(link).hash.split("/").pop();
+      await refreshLevels(slug ? decodeURIComponent(slug) : undefined);
+      actionStatus.textContent = "Published! Anyone with the link can play it.";
+    } catch (error) {
+      actionStatus.textContent =
+        error instanceof Error ? error.message : "Could not publish level";
+    } finally {
+      publishBtn.disabled = false;
+      saveBtn.disabled = false;
+    }
+  });
+
   refreshBtn.addEventListener("click", () => {
     void refreshLevels();
   });
@@ -277,6 +346,7 @@ export function mountEditorToolbar(
   actionsGroup.append(
     nameInput,
     saveBtn,
+    publishBtn,
     levelSelect,
     loadBtn,
     refreshBtn,
@@ -287,7 +357,7 @@ export function mountEditorToolbar(
   const info = document.createElement("div");
   info.id = "editor-info";
 
-  container.append(palette, history, length, actionsGroup, info);
+  container.append(palette, history, length, actionsGroup, shareGroup, info);
 
   // ----- scroll bar -----
   const scroll = document.getElementById(
