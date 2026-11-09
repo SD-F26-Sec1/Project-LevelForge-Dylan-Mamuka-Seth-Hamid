@@ -1,0 +1,120 @@
+package edu.temple.levelforge.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import edu.temple.levelforge.model.LevelDocument;
+import edu.temple.levelforge.repo.LevelRepository;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+
+class LevelServiceTest {
+
+    private static final String PLAYABLE = """
+            {"formatVersion":1,"tileSize":16,"spawn":{"x":0,"y":0},
+             "rows":["...","###"],"entities":[{"type":"goal","x":2,"y":0}]}
+            """;
+    private static final String NO_GOAL = """
+            {"formatVersion":1,"tileSize":16,"spawn":{"x":0,"y":0},"rows":["...","###"]}
+            """;
+    private static final Instant NOW = Instant.parse("2026-11-09T12:00:00Z");
+
+    private final Map<String, LevelDocument> store = new HashMap<>();
+    private LevelService service;
+
+    @BeforeEach
+    void setUp() {
+        LevelRepository repo = mock(LevelRepository.class);
+        when(repo.findById(any())).thenAnswer(call -> Optional.ofNullable(store.get(call.<String>getArgument(0))));
+        when(repo.save(any())).thenAnswer(call -> {
+            LevelDocument level = call.getArgument(0);
+            store.put(level.getSlug(), level);
+            return level;
+        });
+
+        service = new LevelService(
+                repo,
+                new LevelValidator(new ObjectMapper()),
+                Clock.fixed(NOW, ZoneOffset.UTC));
+    }
+
+    private void assertStatus(Runnable action, HttpStatus status) {
+        assertThatThrownBy(action::run)
+                .isInstanceOf(ResponseStatusException.class)
+                .satisfies(e -> assertThat(((ResponseStatusException) e).getStatusCode()).isEqualTo(status));
+    }
+
+    @Test
+    void publishMarksLevelPublicAndSetsAuthor() {
+        service.save(new LevelDocument("castle", "Castle", PLAYABLE), null);
+
+        LevelDocument published = service.publish("castle", "dylan");
+
+        assertThat(published.isPublished()).isTrue();
+        assertThat(published.getAuthor()).isEqualTo("dylan");
+        assertThat(published.getPublishedAt()).isEqualTo(NOW);
+    }
+
+    @Test
+    void publishRequiresLogin() {
+        service.save(new LevelDocument("castle", "Castle", PLAYABLE), null);
+        assertStatus(() -> service.publish("castle", null), HttpStatus.UNAUTHORIZED);
+    }
+
+    @Test
+    void publishRejectsLevelWithoutGoal() {
+        service.save(new LevelDocument("castle", "Castle", NO_GOAL), null);
+        assertStatus(() -> service.publish("castle", "dylan"), HttpStatus.UNPROCESSABLE_ENTITY);
+        assertThat(store.get("castle").isPublished()).isFalse();
+    }
+
+    @Test
+    void publishMissingLevelIsNotFound() {
+        assertStatus(() -> service.publish("nope", "dylan"), HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void onlyAuthorCanPublishOrUnpublish() {
+        service.save(new LevelDocument("castle", "Castle", PLAYABLE), "dylan");
+
+        assertStatus(() -> service.publish("castle", "seth"), HttpStatus.FORBIDDEN);
+
+        service.publish("castle", "dylan");
+        assertStatus(() -> service.unpublish("castle", "seth"), HttpStatus.FORBIDDEN);
+        assertThat(service.unpublish("castle", "dylan").isPublished()).isFalse();
+    }
+
+    @Test
+    void savingAgainKeepsPublishInfo() {
+        service.save(new LevelDocument("castle", "Castle", PLAYABLE), null);
+        service.publish("castle", "dylan");
+
+        LevelDocument saved = service.save(new LevelDocument("castle", "Castle v2", PLAYABLE), "dylan");
+
+        assertThat(saved.isPublished()).isTrue();
+        assertThat(saved.getAuthor()).isEqualTo("dylan");
+        assertThat(saved.getName()).isEqualTo("Castle v2");
+    }
+
+    @Test
+    void othersCannotOverwriteAPublishedLevel() {
+        service.save(new LevelDocument("castle", "Castle", PLAYABLE), null);
+        service.publish("castle", "dylan");
+
+        assertStatus(() -> service.save(new LevelDocument("castle", "Mine now", NO_GOAL), null), HttpStatus.FORBIDDEN);
+        assertStatus(() -> service.save(new LevelDocument("castle", "Mine now", NO_GOAL), "seth"), HttpStatus.FORBIDDEN);
+        assertThat(store.get("castle").getName()).isEqualTo("Castle");
+    }
+}

@@ -9,6 +9,7 @@ import {
   type LevelDocument,
 } from "./level";
 import initializeAuthentication from "./authentication";
+import { loadSession, shareUrl, slugFromHash } from "./sharing";
 
 const API_BASE: string =
   (import.meta.env.VITE_API_BASE as string | undefined) ??
@@ -25,22 +26,61 @@ function currentMode(): Mode {
   return window.location.hash === "#editor" ? "editor" : "play";
 }
 
+const DEFAULT_LEVEL_SLUG = "sample-hazards";
+
+/** Authorization header for the saved login, if there is one. */
+function authHeaders(): Record<string, string> {
+  const session = loadSession();
+  return session ? { Authorization: `Bearer ${session.token}` } : {};
+}
+
+/** The server's error message (for example "Place a goal before publishing."), or a fallback. */
+async function errorMessage(
+  response: Response,
+  fallback: string,
+): Promise<string> {
+  try {
+    const body = (await response.json()) as { message?: unknown };
+    if (typeof body.message === "string" && body.message.trim()) {
+      return body.message;
+    }
+  } catch {
+    // Not JSON; use the fallback.
+  }
+  return fallback;
+}
+
+function describeLevel(document_: LevelDocument): string {
+  return document_.author
+    ? `"${document_.name}" by ${document_.author}`
+    : `"${document_.name}"`;
+}
+
+async function fetchLevel(slug: string): Promise<LoadResult> {
+  const response = await fetch(
+    `${API_BASE}/api/levels/${encodeURIComponent(slug)}`,
+  );
+
+  if (response.status === 404) {
+    throw new Error("That level does not exist (it may have been deleted).");
+  }
+
+  if (!response.ok) {
+    throw new Error(`Backend responded with ${response.status}`);
+  }
+
+  const document_ = (await response.json()) as LevelDocument;
+
+  return {
+    level: JSON.parse(document_.data) as LevelData,
+    source: describeLevel(document_),
+  };
+}
+
 async function fetchSampleLevel(): Promise<LoadResult> {
   try {
-    const response = await fetch(
-      `${API_BASE}/api/levels/sample-hazards`,
-    );
-
-    if (!response.ok) {
-      throw new Error(`Backend responded with ${response.status}`);
-    }
-
-    const document_ = (await response.json()) as LevelDocument;
-
-    return {
-      level: JSON.parse(document_.data) as LevelData,
-      source: `backend API (${document_.name})`,
-    };
+    const result = await fetchLevel(DEFAULT_LEVEL_SLUG);
+    return { ...result, source: `backend API (${result.source})` };
   } catch (error) {
     console.warn(
       "Backend unreachable, falling back to the bundled level.",
@@ -140,15 +180,52 @@ async function saveLevelToBackend(
     method: "POST",
     headers: {
       "Content-Type": "application/json",
+      ...authHeaders(),
     },
     body: JSON.stringify(document_),
   });
 
   if (!response.ok) {
-    throw new Error(`Could not save level (${response.status})`);
+    throw new Error(
+      await errorMessage(response, `Could not save level (${response.status})`),
+    );
   }
 
   return slug;
+}
+
+/**
+ * Saves the level, publishes it and returns the link to share. The level must
+ * have a goal and the user must be logged in; the server checks both too.
+ */
+async function publishLevelToBackend(
+  scene: EditorScene,
+  name: string,
+): Promise<string> {
+  if (!loadSession()) {
+    throw new Error("Log in (below the game) to publish levels.");
+  }
+
+  if (!scene.getStats().hasGoal) {
+    throw new Error("Place a goal before publishing.");
+  }
+
+  const slug = await saveLevelToBackend(scene, name);
+
+  const response = await fetch(
+    `${API_BASE}/api/levels/${encodeURIComponent(slug)}/publish`,
+    { method: "POST", headers: authHeaders() },
+  );
+
+  if (!response.ok) {
+    const fallback =
+      response.status === 401 || response.status === 403
+        ? "You can only publish your own levels. Try logging in again."
+        : `Could not publish level (${response.status})`;
+    throw new Error(await errorMessage(response, fallback));
+  }
+
+  return shareUrl(window.location.href, slug);
 }
 
 async function loadSavedLevel(
@@ -198,9 +275,26 @@ async function bootPlay(): Promise<void> {
     "Arrow keys to move, up arrow or space to jump, R to restart. Blue flags are checkpoints; reach the checkered flag to finish. The level is fetched from the Spring Boot API at startup.",
   );
 
+  const sharedSlug = slugFromHash(window.location.hash);
+
+  if (sharedSlug) {
+    try {
+      const { level, source } = await fetchLevel(sharedSlug);
+      setText("status", `Playing ${source}`);
+      createGame(new PlayScene(level));
+      return;
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      setText("status", `Could not load the shared level: ${reason}`);
+      console.warn("Shared level failed to load.", error);
+    }
+  }
+
   const { level, source } = await fetchSampleLevel();
 
-  setText("status", `Level loaded from: ${source}`);
+  if (!sharedSlug) {
+    setText("status", `Level loaded from: ${source}`);
+  }
   createGame(new PlayScene(level));
 }
 
@@ -223,6 +317,7 @@ function bootEditor(): void {
         listLevels: listSavedLevels,
         saveLevel: (name) => saveLevelToBackend(scene, name),
         loadLevel: (slug) => loadSavedLevel(scene, slug),
+        publishLevel: (name) => publishLevelToBackend(scene, name),
       });
     }
   });

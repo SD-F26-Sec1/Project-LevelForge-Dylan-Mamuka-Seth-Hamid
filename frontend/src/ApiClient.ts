@@ -7,6 +7,11 @@ export default class ApiClient {
         this.#token = token;
     }
 
+    /** The JWT from the last successful login, or "" if not logged in. */
+    get token(): string {
+        return this.#token;
+    }
+
     async login(username: string, password: string) {
         const response = await fetch(`${this.#baseUrl}/api/auth/login`, {
             method: "POST",

@@ -31,6 +31,10 @@ export interface LevelDocument {
   slug: string;
   name: string;
   data: string;
+  /** Set by the server when a logged in user publishes the level. */
+  author?: string | null;
+  published?: boolean;
+  publishedAt?: string | null;
 }
 
 /**

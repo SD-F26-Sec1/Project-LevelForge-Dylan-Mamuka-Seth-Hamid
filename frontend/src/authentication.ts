@@ -1,4 +1,5 @@
 import ApiClient from "./ApiClient";
+import { saveSession } from "./sharing";
 
 const registerFormElement = document.getElementById("register-form") as HTMLFormElement;
 const loginFormElement = document.getElementById("login-form") as HTMLFormElement;
@@ -57,9 +58,12 @@ export default function initializeAuthentication(apiBase: string) {
         }
 
         // Not quite correct, should probably be in a singleton
-        const success = await new ApiClient(apiBase).login(userDto.username, userDto.password);
+        const client = new ApiClient(apiBase);
+        const success = await client.login(userDto.username, userDto.password);
 
         if (success) {
+            // Remember the login so the editor can publish levels with it.
+            saveSession({ username: userDto.username, token: client.token });
             alert(`Logged in successfully as '${userDto.username}'!`);
         }
     })

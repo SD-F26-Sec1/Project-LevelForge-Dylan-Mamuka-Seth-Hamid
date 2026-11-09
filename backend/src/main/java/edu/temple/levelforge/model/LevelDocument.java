@@ -1,14 +1,20 @@
 package edu.temple.levelforge.model;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.time.Instant;
 
 /**
  * A single stored level. The level geometry itself lives in {@code data} as a
  * JSON string, which keeps the storage format open and human readable and lets
  * the schema evolve without a database migration for every new entity type.
+ *
+ * <p>{@code author}, {@code published} and {@code publishedAt} are set by the
+ * server only (through the publish endpoint), so a client can read them but
+ * cannot set them in a save request.
  */
 @Entity
 @Table(name = "levels")
@@ -25,6 +31,20 @@ public class LevelDocument {
     /** The level document as JSON text. */
     @Column(nullable = false, columnDefinition = "text")
     private String data;
+
+    /** Username of the creator who published the level, or null if nobody has. */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    @Column(length = 128)
+    private String author;
+
+    /** Published levels are public and can be shared with a link. */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    @Column(nullable = false, columnDefinition = "boolean not null default false")
+    private boolean published;
+
+    /** When the level was last published, or null if it never was. */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private Instant publishedAt;
 
     protected LevelDocument() {
         // Required by JPA.
@@ -58,5 +78,29 @@ public class LevelDocument {
 
     public void setData(String data) {
         this.data = data;
+    }
+
+    public String getAuthor() {
+        return author;
+    }
+
+    public void setAuthor(String author) {
+        this.author = author;
+    }
+
+    public boolean isPublished() {
+        return published;
+    }
+
+    public void setPublished(boolean published) {
+        this.published = published;
+    }
+
+    public Instant getPublishedAt() {
+        return publishedAt;
+    }
+
+    public void setPublishedAt(Instant publishedAt) {
+        this.publishedAt = publishedAt;
     }
 }
