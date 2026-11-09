@@ -19,10 +19,28 @@ services:
     healthCheckPath: /api/levels
     autoDeploy: true
     envVars:
-      - key: DATABASE_URL
+      # application.properties reads DB_HOST/DB_PORT/DB_NAME/DB_USER/DB_PASSWORD
+      # (not DATABASE_URL), so wire each one from the Render database.
+      - key: DB_HOST
         fromDatabase:
           name: levelforge-db
-          property: connectionString
+          property: host
+      - key: DB_PORT
+        fromDatabase:
+          name: levelforge-db
+          property: port
+      - key: DB_NAME
+        fromDatabase:
+          name: levelforge-db
+          property: database
+      - key: DB_USER
+        fromDatabase:
+          name: levelforge-db
+          property: user
+      - key: DB_PASSWORD
+        fromDatabase:
+          name: levelforge-db
+          property: password
       - key: LEVELFORGE_CORS_ALLOWED_ORIGIN
         value: https://levelforge-frontend.onrender.com
       - key: JAVA_OPTS
