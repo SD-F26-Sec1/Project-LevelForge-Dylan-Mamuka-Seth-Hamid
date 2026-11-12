@@ -10,6 +10,7 @@ import {
 } from "./level";
 import initializeAuthentication from "./authentication";
 import { loadSession, shareUrl, slugFromHash } from "./sharing";
+import initializeSearchForm from "./searchLevel";
 
 const API_BASE: string =
   (import.meta.env.VITE_API_BASE as string | undefined) ??
@@ -341,3 +342,4 @@ function boot(): void {
 
 boot();
 initializeAuthentication(API_BASE);
+initializeSearchForm(API_BASE).then(_ => {});
