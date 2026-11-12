@@ -1,0 +1,118 @@
+package edu.temple.levelforge.service;
+
+import edu.temple.levelforge.model.LevelDocument;
+import edu.temple.levelforge.repo.LevelRepository;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
+
+/**
+ * Level storage and publishing rules. The controller passes the logged in
+ * username (or null for a guest) and this class decides what is allowed.
+ */
+@Service
+public class LevelService {
+
+    private final LevelRepository levels;
+    private final LevelValidator validator;
+    private final Clock clock;
+
+    @Autowired
+    public LevelService(LevelRepository levels, LevelValidator validator) {
+        this(levels, validator, Clock.systemUTC());
+    }
+
+    LevelService(LevelRepository levels, LevelValidator validator, Clock clock) {
+        this.levels = levels;
+        this.validator = validator;
+        this.clock = clock;
+    }
+
+    public List<LevelDocument> list(boolean publishedOnly) {
+        return publishedOnly
+                ? levels.findByPublishedTrueOrderByPublishedAtDesc()
+                : levels.findAll();
+    }
+
+    public Optional<LevelDocument> find(String slug) {
+        return levels.findById(slug);
+    }
+
+    /**
+     * Creates or overwrites a level. Publishing info is kept when a level is
+     * saved again, and a published level can only be changed by its author so
+     * nobody can replace a level someone else already shared.
+     */
+    public LevelDocument save(LevelDocument incoming, String username) {
+        if (incoming.getSlug() == null || incoming.getSlug().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A level needs a slug.");
+        }
+
+        Optional<LevelDocument> existing = levels.findById(incoming.getSlug());
+
+        if (existing.isPresent()) {
+            LevelDocument current = existing.get();
+
+            if (current.isPublished() && !isAuthor(current, username)) {
+                throw new ResponseStatusException(
+                        HttpStatus.FORBIDDEN,
+                        "This level is published by someone else. Save it under a different name.");
+            }
+
+            current.setName(incoming.getName());
+            current.setData(incoming.getData());
+            return levels.save(current);
+        }
+
+        LevelDocument created = new LevelDocument(
+                incoming.getSlug(), incoming.getName(), incoming.getData());
+        created.setAuthor(username);
+        return levels.save(created);
+    }
+
+    /** Makes a level public. The first logged in user to publish an unowned level becomes its author. */
+    public LevelDocument publish(String slug, String username) {
+        LevelDocument level = requireOwned(slug, username);
+
+        List<String> problems = validator.problems(level.getData());
+        if (!problems.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, String.join(" ", problems));
+        }
+
+        level.setAuthor(username);
+        level.setPublished(true);
+        level.setPublishedAt(Instant.now(clock));
+        return levels.save(level);
+    }
+
+    /** Takes a level out of the public gallery. Its share link stops working for other players. */
+    public LevelDocument unpublish(String slug, String username) {
+        LevelDocument level = requireOwned(slug, username);
+        level.setPublished(false);
+        return levels.save(level);
+    }
+
+    private LevelDocument requireOwned(String slug, String username) {
+        if (username == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Log in to publish levels.");
+        }
+
+        LevelDocument level = levels.findById(slug)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Level not found."));
+
+        if (level.getAuthor() != null && !level.getAuthor().equals(username)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the level's author can do that.");
+        }
+
+        return level;
+    }
+
+    private static boolean isAuthor(LevelDocument level, String username) {
+        return username != null && username.equals(level.getAuthor());
+    }
+}

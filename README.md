@@ -31,6 +31,8 @@ The current implementation includes:
 - A tile-based 2D platformer with player movement and jumping.
 - Platform collisions and hazard tiles that respawn the player when touched.
 - Checkpoints and a goal in the level editor/gameplay flow.
+- Playtesting from the level editor: play the current level, unsaved, and return to the editor with its edits intact.
+- Beat-before-publish: the editor's Publish button stays locked until the creator beats the level once in a playtest.
 - A Java and Spring Boot backend providing REST API endpoints.
 - PostgreSQL database integration through Spring Data JPA.
 - Sample levels stored in PostgreSQL and retrieved through the backend API.
@@ -77,6 +79,21 @@ The following features are planned for future development:
 See the [LevelForge Project Board](https://github.com/orgs/SD-F26-Sec1/projects/11) for current development priorities.
 
 ## 📦 Releases
+
+### v0.2.0 — Editor Playtesting
+
+Playtest support for custom levels, on top of everything in v0.1.0.
+
+It includes:
+
+- **Playtest custom levels:** from the level editor, click **▶ Playtest** (or press **P**) to launch PlayScene with the level exactly as it is right now. No save to the backend is required first.
+- **Return to the editor intact:** press **Esc** or click **← Back to editor** to return. The editor is put to sleep during the playtest, not stopped, so unsaved edits, undo/redo history, and scroll position are preserved. Deaths and checkpoints during a playtest never change the edited level.
+- **Playtest controls:** the usual play controls apply (arrow keys, jump, **R** to restart the playtest run).
+- **Beat-before-publish:** the **Publish** button stays locked (🔒) until you reach the goal in a playtest of the level. Editing the level locks it again.
+
+**Live Demo:** https://levelforge-frontend.onrender.com
+
+**Release:** created as tag `v0.2.0` on GitHub after the playtest changes are merged to `main` — see `RELEASE_NOTES_v0.2.0.md` in the repository root for the full release text. Until then, the latest published release is listed at [View all releases](https://github.com/SD-F26-Sec1/Project-LevelForge-Dylan-Mamuka-Seth-Hamid/releases).
 
 ### v0.1.0 — Proof of Concept
 
@@ -167,7 +184,7 @@ mvn clean package
 The runnable JAR is created in:
 
 ```text
-backend/target/levelforge-backend-0.1.0.jar
+backend/target/levelforge-backend-0.2.0.jar
 ```
 
 ### Frontend
@@ -292,6 +309,7 @@ These values must be configured in Render. Database passwords and other secrets 
 - **Arrow keys:** Move.
 - **Up arrow or Space:** Jump.
 - **R:** Restart the level.
+- **Esc (playtest only):** Return to the level editor. In normal play mode there is no editor to return to, so Esc does nothing there.
 - **Spikes (`^`) and pits:** Touching spikes or falling off the bottom respawns you at your last checkpoint (or the start).
 - **Blue flags:** Checkpoints. Touch one and it turns green; that's where you respawn now.
 - **Checkered flag:** The goal. Reaching it finishes the level and shows your time and deaths.
@@ -311,7 +329,25 @@ Open the **Level Editor** tab or go to `/#editor`.
 
 Rules that keep every level playable: there is only one goal (placing it again moves it), the spawn, checkpoints, and goal never share a cell, and ground or spikes cannot be painted over them. The info line under the toolbar warns when a level has no goal.
 
-For integration, `EditorScene.getLevel()` returns the current level as `LevelData` (for saving and playtesting), and `EditorScene.loadLevel(level)` loads a level into the editor. Buttons can be added to the empty `#editor-actions` group in the toolbar.
+### Playtesting a Custom Level
+
+Click **▶ Playtest** in the toolbar, or press **P** in the editor. This plays the level exactly as it is right now — you do not need to save it first, and it does not need to exist on the backend.
+
+While playtesting, the HUD shows the usual time and death count plus "Esc to return to editor", and a **← Back to editor (Esc)** button sits at the top right. Press **Esc**, click that button, or press **R** to restart the playtest run.
+
+Returning to the editor restores the level you were editing, including unsaved changes, undo/redo history, and scroll position. What happened during the playtest (deaths, checkpoints reached, time) does not change the edited level.
+
+For integration, `EditorScene.getLevel()` returns the current level as `LevelData` (for saving and playtesting), `EditorScene.playtest()` launches PlayScene with that level and sleeps the editor until the playtest ends, and `EditorScene.loadLevel(level)` loads a level into the editor.
+
+### Publishing a Level (Beat-Before-Publish)
+
+The **🔒 Publish** button in the toolbar is disabled until you have beaten your own level once. To unlock it:
+
+1. Make sure the level has a goal (the info line under the toolbar warns when it does not).
+2. Click **▶ Playtest** (or press **P**) and reach the goal.
+3. Press **Esc** to return to the editor. **Publish** is now enabled; enter a level name and click it.
+
+The unlock applies to the exact level you beat. Changing any tile, the spawn, a checkpoint, or the goal locks Publish again until you beat the changed level. Publishing saves the level to the backend with `published: true` (the API's level documents have a new optional `published` field). The lock is enforced in the editor UI only; the backend does not yet verify that a level was beaten.
 
 ### Level Format Example
 
@@ -366,12 +402,18 @@ backend/
     LevelForgeApplication.java
     model/
       LevelDocument.java
+      User.java
     repo/
       LevelRepository.java
+      UserRepository.java
     web/
       LevelController.java
+      AuthController.java
     config/
       CorsConfig.java
+      SecurityConfig.java
+    dto/
+      UserBodyDto.java
     bootstrap/
       SampleLevelLoader.java
   src/main/resources/
@@ -389,10 +431,12 @@ frontend/
     textures.ts
     entities.ts
     playProgress.ts
+    publishGate.ts
     level.ts
   tests/
     editorModel.test.ts
     playProgress.test.ts
+    publishGate.test.ts
 
 render.yaml
 docker-compose.yml

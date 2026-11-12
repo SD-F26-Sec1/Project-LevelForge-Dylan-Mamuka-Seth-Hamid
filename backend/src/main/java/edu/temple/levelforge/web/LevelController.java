@@ -1,36 +1,39 @@
 package edu.temple.levelforge.web;
 
 import edu.temple.levelforge.model.LevelDocument;
-import edu.temple.levelforge.repo.LevelRepository;
+import edu.temple.levelforge.service.LevelService;
 import java.util.List;
 
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
 /**
- * Minimal level API. Two endpoints are enough to prove that the game client,
- * the HTTP layer and the database all talk to each other.
+ * Level API. Reading and saving work for guests; publishing needs a logged in
+ * user (a JWT in the Authorization header).
  */
 @RestController
 @RequestMapping("/api/levels")
 public class LevelController {
 
-    private final LevelRepository levels;
+    private final LevelService levels;
 
-    public LevelController(LevelRepository levels) {
+    public LevelController(LevelService levels) {
         this.levels = levels;
     }
 
-    /** List every stored level. */
+    /** List stored levels. {@code ?published=true} returns only public levels, newest first. */
     @GetMapping
-    public List<LevelDocument> list(@RequestParam(required = false) String query, @RequestParam(required = false) Integer page) {
+    public List<LevelDocument> list(@RequestParam(defaultValue = "false") boolean published, @RequestParam(required = false) String query, @RequestParam(required = false) Integer page) {
         if (page == null) {
             page = 1;
         }
 
         if (query == null) {
-            return levels.findAll();
+            levels.list(published);
         } else {
             return levels.findByNameContainingIgnoreCase(
                     query,
@@ -39,10 +42,10 @@ public class LevelController {
         }
     }
 
-    /** Fetch one level by its slug. */
+    /** Fetch one level by its slug. This is what a share link loads. */
     @GetMapping("/{slug}")
     public ResponseEntity<LevelDocument> get(@PathVariable String slug) {
-        return levels.findById(slug)
+        return levels.find(slug)
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }
@@ -50,6 +53,28 @@ public class LevelController {
     /** Create or overwrite a level. */
     @PostMapping
     public LevelDocument save(@RequestBody LevelDocument level) {
-        return levels.save(level);
+        return levels.save(level, currentUsername());
+    }
+
+    /** Make a level public so it shows in the gallery and its share link works. */
+    @PostMapping("/{slug}/publish")
+    public LevelDocument publish(@PathVariable String slug) {
+        return levels.publish(slug, currentUsername());
+    }
+
+    /** Take a level back out of the gallery. */
+    @PostMapping("/{slug}/unpublish")
+    public LevelDocument unpublish(@PathVariable String slug) {
+        return levels.unpublish(slug, currentUsername());
+    }
+
+    private static String currentUsername() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+
+        if (auth == null || !auth.isAuthenticated() || auth instanceof AnonymousAuthenticationToken) {
+            return null;
+        }
+
+        return auth.getName();
     }
 }
