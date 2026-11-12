@@ -1,9 +1,8 @@
 package edu.temple.levelforge.model;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.Id;
-import jakarta.persistence.Table;
+import jakarta.persistence.*;
+
+import java.util.List;
 
 /**
  * A single stored level. The level geometry itself lives in {@code data} as a
@@ -26,14 +25,22 @@ public class LevelDocument {
     @Column(nullable = false, columnDefinition = "text")
     private String data;
 
+    @Column(nullable = false, length = 120)
+    private String creator;
+
+    @Column(nullable = false, columnDefinition = "text")
+    private String ratings;
+
     protected LevelDocument() {
         // Required by JPA.
     }
 
-    public LevelDocument(String slug, String name, String data) {
+    public LevelDocument(String slug, String name, String data, String creator, String ratings) {
         this.slug = slug;
         this.name = name;
         this.data = data;
+        this.creator = creator;
+        this.ratings = ratings;
     }
 
     public String getSlug() {
@@ -58,5 +65,21 @@ public class LevelDocument {
 
     public void setData(String data) {
         this.data = data;
+    }
+
+    public String getCreator() {
+        return creator;
+    }
+
+    public void setCreator(String creator) {
+        this.creator = creator;
+    }
+
+    public String getRatings() {
+        return ratings;
+    }
+
+    public void setRatings(String ratings) {
+        this.ratings = ratings;
     }
 }

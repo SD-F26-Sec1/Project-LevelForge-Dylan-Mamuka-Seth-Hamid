@@ -98,12 +98,16 @@ public class SampleLevelLoader implements CommandLineRunner {
                         new LevelDocument(
                                 SLUG,
                                 "Sample Level with Ground Hazard",
-                                SAMPLE_LEVEL
+                                SAMPLE_LEVEL,
+                                "dev",
+                                "[]"
                         ),
                         new LevelDocument(
                                 SLUG2,
                                 "Sample Level with More Ground Hazards And Achievable Ending",
-                                SAMPLE_LEVEL2
+                                SAMPLE_LEVEL2,
+                                "dev2",
+                                "[]"
                         )
                 )
         );
