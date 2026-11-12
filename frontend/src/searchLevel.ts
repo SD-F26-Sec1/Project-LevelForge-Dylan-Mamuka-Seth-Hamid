@@ -21,24 +21,46 @@ async function searchLevels(baseUrl: string, query: string) {
     return await response.json() as LevelDocument[];
 }
 
-async function renderLevelDocuments(levels: LevelDocument[]) {
+function appendTextToElement(htmlElement: HTMLElement, text: string) {
+    const textElement = document.createElement("p")
+    textElement.textContent = text
+
+    htmlElement.appendChild(textElement)
+}
+
+function renderLevelDocument(level: LevelDocument, onClickLoadLevel: (levelDocument: LevelDocument) => void) {
+    const renderedLevelEntry = document.createElement("div")
+    renderedLevelEntry.style = "border: black solid 1px;"
+
+    appendTextToElement(renderedLevelEntry, level.name)
+    appendTextToElement(renderedLevelEntry, `Author: ${level.author || "unknown"}`)
+    appendTextToElement(renderedLevelEntry, `Published at ${level.publishedAt || "unknown"}`)
+    appendTextToElement(renderedLevelEntry, `Rating: ?/5`)
+
+    const loadLevel = document.createElement("button")
+    loadLevel.textContent = "Play Level"
+
+    loadLevel.addEventListener("click", () => {
+        onClickLoadLevel(level)
+    })
+
+    renderedLevelEntry.appendChild(loadLevel)
+
+    return renderedLevelEntry
+}
+
+async function renderLevelDocuments(levels: LevelDocument[], onClickLoadLevel: (levelDocument: LevelDocument) => void) {
     const resultsContainer = document.getElementById('results-container') as HTMLDivElement;
     resultsContainer.innerHTML = '';
 
     for (const level of levels) {
-        const renderedLevelEntry = document.createElement("div")
-        renderedLevelEntry.style = "border: black solid 1px;"
-        renderedLevelEntry.innerHTML = `
-            <p>${level.name}</p>
-            <p>Author: ${level.author}</p>
-            <p>Published at ${level.publishedAt}</p>
-        `
+        const renderedLevelEntry = renderLevelDocument(level, onClickLoadLevel);
 
         resultsContainer.append(renderedLevelEntry);
     }
 }
 
-export default async function initializeSearchForm(baseUrl: string) {
+export default async function initializeSearchForm(baseUrl: string, onClickLoadLevel: (levelDocument: LevelDocument) => void) {
     const searchFormElement = document.getElementById('search-form') as HTMLFormElement;
 
     searchFormElement.addEventListener('submit', async (event) => {
@@ -56,6 +78,6 @@ export default async function initializeSearchForm(baseUrl: string) {
         }
 
         const searchResults = await searchLevels(baseUrl, searchQuery.query);
-        await renderLevelDocuments(searchResults);
+        await renderLevelDocuments(searchResults, onClickLoadLevel);
     })
 }

@@ -175,6 +175,7 @@ async function saveLevelToBackend(
     slug,
     name: name.trim(),
     data: JSON.stringify(scene.getLevel()),
+    ratings: "[]"
   };
 
   const response = await fetch(`${API_BASE}/api/levels`, {
@@ -283,7 +284,6 @@ async function bootPlay(): Promise<void> {
       const { level, source } = await fetchLevel(sharedSlug);
       setText("status", `Playing ${source}`);
       createGame(new PlayScene(level));
-      return;
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
       setText("status", `Could not load the shared level: ${reason}`);
@@ -342,4 +342,7 @@ function boot(): void {
 
 boot();
 initializeAuthentication(API_BASE);
-initializeSearchForm(API_BASE).then(_ => {});
+initializeSearchForm(API_BASE, (_levelDocument) => {
+  // TODO: implement proper level loading
+  console.log("Loading level...")
+}).then(_ => {});
