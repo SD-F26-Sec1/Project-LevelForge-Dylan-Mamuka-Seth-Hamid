@@ -53,12 +53,10 @@ public class LevelDocument {
         // Required by JPA.
     }
 
-    public LevelDocument(String slug, String name, String data, String creator, String ratings) {
+    public LevelDocument(String slug, String name, String data) {
         this.slug = slug;
         this.name = name;
         this.data = data;
-        this.creator = creator;
-        this.ratings = ratings;
     }
 
     public String getSlug() {

@@ -4,7 +4,6 @@ import edu.temple.levelforge.model.LevelDocument;
 import edu.temple.levelforge.service.LevelService;
 import java.util.List;
 
-import org.springframework.data.domain.PageRequest;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -33,12 +32,9 @@ public class LevelController {
         }
 
         if (query == null) {
-            levels.list(published);
+            return levels.list(published);
         } else {
-            return levels.findByNameContainingIgnoreCase(
-                    query,
-                    PageRequest.of(page - 1, 20)
-            ).getContent();
+            return levels.search(query, page);
         }
     }
 
