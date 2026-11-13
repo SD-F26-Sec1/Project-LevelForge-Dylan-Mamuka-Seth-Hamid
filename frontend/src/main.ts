@@ -287,6 +287,8 @@ async function bootPlay(): Promise<void> {
       const { level, source } = await fetchLevel(sharedSlug);
       setText("status", `Playing ${source}`);
       createGame(new PlayScene(level));
+      // The shared level is running; do not start the sample level as well.
+      return;
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
       setText("status", `Could not load the shared level: ${reason}`);
