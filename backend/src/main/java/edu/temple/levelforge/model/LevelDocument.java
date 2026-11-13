@@ -32,8 +32,9 @@ public class LevelDocument {
     @Column(nullable = false, columnDefinition = "text")
     private String data;
 
-    @Column(nullable = false, columnDefinition = "text")
-    private String ratings;
+    /** Ratings as a JSON array string. Defaults to "[]" so new and existing levels never store null. */
+    @Column(nullable = false, columnDefinition = "text not null default '[]'")
+    private String ratings = "[]";
   
     /** Username of the creator who published the level, or null if nobody has. */
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)
