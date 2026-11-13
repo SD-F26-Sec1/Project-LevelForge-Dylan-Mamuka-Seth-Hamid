@@ -28,4 +28,12 @@ export default class ApiClient {
 
         return response.ok;
     }
+
+    /**
+     * Checks if a session token is set.
+     * @return {boolean} True if a session token is set.
+     */
+    hasToken() {
+        return this.#token.length > 0;
+    }
 }

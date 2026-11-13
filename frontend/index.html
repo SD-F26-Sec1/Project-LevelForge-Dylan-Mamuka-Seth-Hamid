@@ -183,6 +183,58 @@
         display: block;
         max-width: 100%;
       }
+
+      #public-gallery h2 {
+        font-size: 20px;
+        margin: 8px 0;
+      }
+
+      #gallery-status {
+        color: #a8adbd;
+        font-size: 13px;
+        margin: 12px 0;
+      }
+
+      .gallery-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 14px;
+        margin: 16px 0 24px;
+      }
+
+      .gallery-card {
+        background: #1d2230;
+        border: 1px solid #2c3345;
+        border-radius: 8px;
+        padding: 16px;
+      }
+
+      .gallery-card h3 {
+        font-size: 16px;
+        margin: 0 0 8px;
+        overflow-wrap: anywhere;
+      }
+
+      .gallery-card p {
+        font-size: 13px;
+        margin: 5px 0;
+      }
+
+      .gallery-play-link {
+        display: inline-block;
+        margin-top: 10px;
+        padding: 7px 12px;
+        border-radius: 6px;
+        background: #4a7ab5;
+        color: white;
+        text-decoration: none;
+        font-size: 13px;
+      }
+
+      .gallery-play-link:hover {
+        background: #5b8bc7;
+      }
+
     </style>
   </head>
 
@@ -197,9 +249,17 @@
       <nav>
         <a href="#play" data-mode="play">Play</a>
         <a href="#editor" data-mode="editor">Level Editor</a>
+        <a href="#gallery" data-mode="gallery">Public Gallery</a>
       </nav>
 
       <div id="status">Loading level...</div>
+
+      <section id="public-gallery" hidden aria-labelledby="gallery-heading">
+        <h2 id="gallery-heading">Public Level Gallery</h2>
+        <p>Browse and play levels published by the LevelForge community.</p>
+        <div id="gallery-status" role="status" aria-live="polite"></div>
+        <div id="gallery-list" class="gallery-grid"></div>
+      </section>
 
       <div id="editor-toolbar" hidden></div>
 

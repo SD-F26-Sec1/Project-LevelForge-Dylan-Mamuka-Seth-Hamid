@@ -11,12 +11,13 @@ import {
 import initializeAuthentication from "./authentication";
 import { loadSession, shareUrl, slugFromHash } from "./sharing";
 import initializeSearchForm from "./searchLevel";
+import initializeGallery from "./gallery";
 
 const API_BASE: string =
   (import.meta.env.VITE_API_BASE as string | undefined) ??
   "http://localhost:8080";
 
-type Mode = "play" | "editor";
+type Mode = "play" | "editor" | "gallery";
 
 interface LoadResult {
   level: LevelData;
@@ -24,7 +25,9 @@ interface LoadResult {
 }
 
 function currentMode(): Mode {
-  return window.location.hash === "#editor" ? "editor" : "play";
+  if (window.location.hash === "#editor") return "editor";
+  if (window.location.hash === "#gallery") return "gallery";
+  return "play";
 }
 
 const DEFAULT_LEVEL_SLUG = "sample-hazards";
@@ -335,6 +338,8 @@ function boot(): void {
 
   if (mode === "editor") {
     bootEditor();
+  } else if (mode === "gallery") {
+    initializeGallery(API_BASE);
   } else {
     void bootPlay();
   }
