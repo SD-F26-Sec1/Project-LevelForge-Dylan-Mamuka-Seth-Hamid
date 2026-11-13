@@ -1,6 +1,6 @@
 # LevelForge
 
-LevelForge is a browser-based 2D platformer featuring a tile-based game environment. Players can explore levels, move through platforms, jump, and avoid hazards. The project is being developed toward a complete level creation and sharing platform, where users will eventually be able to build, publish, and play custom levels directly in their browser.
+LevelForge is a browser-based 2D platformer with a built-in level editor. Creators can build a level on a tile grid, save it, publish it to a public gallery, and send a link so anyone can play it. Players can browse the gallery, search levels by name, and play without installing anything.
 
 Final project for CIS 3296 Software Design, Temple University, Fall 2026.
 
@@ -17,42 +17,51 @@ Final project for CIS 3296 Software Design, Temple University, Fall 2026.
 
 ## Project Description
 
-Creating platformer levels can be expensive or difficult for people without experience using game development tools. LevelForge aims to make platformer game design more accessible by providing a browser-based environment for playing and eventually creating custom levels.
+Creating platformer levels can be expensive or difficult for people without experience using game development tools. LevelForge makes platformer level design more accessible by giving creators a browser-based editor and a place to share what they build.
 
-The project uses a JSON-based level format shared between the backend and frontend. This provides a foundation for level editing, storage, and sharing.
+Every level is a single JSON document, and that one format drives the editor, the game runtime, and the backend. This keeps saving, publishing, and sharing simple.
 
 ## Current Status
 
-LevelForge currently has a deployed proof of concept demonstrating the frontend, backend, and database working together.
-
-The current implementation includes:
+The current release includes:
 
 - A TypeScript and Phaser frontend bundled with Vite.
-- A tile-based 2D platformer with player movement and jumping.
-- Platform collisions and hazard tiles that respawn the player when touched.
-- Checkpoints and a goal in the level editor/gameplay flow.
-- Playtesting from the level editor: play the current level, unsaved, and return to the editor with its edits intact.
-- Beat-before-publish: the editor's Publish button stays locked until the creator beats the level once in a playtest.
-- A Java and Spring Boot backend providing REST API endpoints.
-- PostgreSQL database integration through Spring Data JPA.
-- Sample levels stored in PostgreSQL and retrieved through the backend API.
-- Frontend and backend services deployed on Render, with a PostgreSQL database.
+- A tile-based 2D platformer with running, jumping, platform collisions, spikes, pits, checkpoints, and a goal.
+- A level editor with painting, erasing, undo/redo, long scrolling levels, spawn, checkpoints, and a goal.
+- Saving and loading custom levels through the backend.
+- User registration and login, with hashed passwords and JWT authentication.
+- Publishing a level and getting a share link that opens it straight into play mode.
+- A public gallery that lists every published level, newest first.
+- Searching levels by name.
+- A Java and Spring Boot backend with a REST API, PostgreSQL storage through Spring Data JPA, and server-side checks before a level can be published.
+- Frontend, backend, and database deployed on Render.
+
+Still in progress (see the project board):
+
+- Playtesting a level straight from the editor (#5).
+- Rating levels (#10). Search works; ratings are not stored yet.
 
 ### Backend API Endpoints
 
 | Method | Endpoint | Description |
 |---|---|---|
-| GET | `/api/levels` | Retrieves all saved levels |
-| GET | `/api/levels/{slug}` | Retrieves a specific level by its slug |
-| POST | `/api/levels` | Saves a level |
+| GET | `/api/levels` | Lists all saved levels |
+| GET | `/api/levels?published=true` | Lists published levels, newest first (used by the gallery) |
+| GET | `/api/levels?query=<text>&page=<n>` | Searches levels by name, 20 results per page |
+| GET | `/api/levels/{slug}` | Gets one level by its slug (used by share links) |
+| POST | `/api/levels` | Creates or updates a level |
+| POST | `/api/levels/{slug}/publish` | Publishes a level (login required) |
+| POST | `/api/levels/{slug}/unpublish` | Removes a level from the gallery (login required, author only) |
+| POST | `/api/auth/register` | Creates an account |
+| POST | `/api/auth/login` | Logs in and returns a JWT |
 
-The deployed API currently returns sample level records, including `sample-hazards` and `sample-hazards-2`.
-
-The backend root URL does not serve a webpage. Use the `/api/levels` endpoint to access the API.
+Requests that need a login send the JWT as `Authorization: Bearer <token>`. The backend root URL does not serve a webpage. Use `/api/levels` to check that the API is up.
 
 ### Level Format
 
-Levels are stored as JSON documents containing:
+A stored level document has a `slug`, a `name`, the level itself as JSON text in `data`, and server-managed fields (`author`, `published`, `publishedAt`, `ratings`).
+
+The level JSON in `data` contains:
 
 - `formatVersion`: Version of the level format.
 - `tileSize`: Size of each tile.
@@ -62,50 +71,42 @@ Levels are stored as JSON documents containing:
 
 Tile symbols:
 
-- `#` — Solid platform or ground.
-- `.` — Empty space.
-- `^` — Hazard tile.
+- `#`: Solid platform or ground.
+- `.`: Empty space.
+- `^`: Spikes (hazard).
 
 ## Planned Features
 
-The following features are planned for future development:
+- Playtesting from the editor, with a beat-before-publish rule (#5).
+- Rating levels (#10).
+- Reporting levels and moderation tools (#11).
+- Custom asset uploads (#12).
+- Controller support (#20).
 
-- User accounts and login.
-- Publishing levels to a public gallery with shareable links.
-- Browsing, searching, and rating levels.
-- Reporting levels and moderation tools.
-- Custom asset uploads.
-
-See the [LevelForge Project Board](https://github.com/orgs/SD-F26-Sec1/projects/11) for current development priorities.
+See the [LevelForge Project Board](https://github.com/orgs/SD-F26-Sec1/projects/11) for current priorities.
 
 ## 📦 Releases
 
-### v0.2.0 — Editor Playtesting
+### v0.3.0: Sprint 2, Publishing, Sharing, Gallery, and Search
 
-Playtest support for custom levels, on top of everything in v0.1.0.
+- Publish a level from the editor and get a share link (#8).
+- Share links (`/#play/<slug>`) open the level straight into play mode.
+- Public gallery of published levels (#9).
+- Search levels by name (#10, search part).
+- The login session is remembered in the browser so the editor can publish with it.
 
-It includes:
+### v0.2.0: Sprint 1, Level Editor, Save/Load, and Accounts
 
-- **Playtest custom levels:** from the level editor, click **▶ Playtest** (or press **P**) to launch PlayScene with the level exactly as it is right now. No save to the backend is required first.
-- **Return to the editor intact:** press **Esc** or click **← Back to editor** to return. The editor is put to sleep during the playtest, not stopped, so unsaved edits, undo/redo history, and scroll position are preserved. Deaths and checkpoints during a playtest never change the edited level.
-- **Playtest controls:** the usual play controls apply (arrow keys, jump, **R** to restart the playtest run).
-- **Beat-before-publish:** the **Publish** button stays locked (🔒) until you reach the goal in a playtest of the level. Editing the level locks it again.
+- Tile-based level editor (#3).
+- Checkpoints, goal, and pit respawn (#6).
+- Save and load custom levels (#4).
+- User registration and login (#7).
 
-**Live Demo:** https://levelforge-frontend.onrender.com
+### v0.1.0: Proof of Concept
 
-**Release:** created as tag `v0.2.0` on GitHub after the playtest changes are merged to `main` — see `RELEASE_NOTES_v0.2.0.md` in the repository root for the full release text. Until then, the latest published release is listed at [View all releases](https://github.com/SD-F26-Sec1/Project-LevelForge-Dylan-Mamuka-Seth-Hamid/releases).
-
-### v0.1.0 — Proof of Concept
-
-The first release establishes the initial deployed version of LevelForge.
-
-It includes:
-
-- Browser-based Phaser platformer.
-- Player movement, jumping, and platform collisions.
+- Browser-based Phaser platformer with movement, jumping, and collisions.
 - Hazard tiles with player respawning.
-- Spring Boot backend and REST API.
-- PostgreSQL database integration with sample levels.
+- Spring Boot backend and PostgreSQL with sample levels.
 - Render deployment for the frontend and backend.
 
 **Live Demo:** https://levelforge-frontend.onrender.com
@@ -181,11 +182,7 @@ cd backend
 mvn clean package
 ```
 
-The runnable JAR is created in:
-
-```text
-backend/target/levelforge-backend-0.2.0.jar
-```
+This runs the backend unit tests and creates the runnable JAR in `backend/target/` (for example `levelforge-backend-0.1.0.jar`).
 
 ### Frontend
 
@@ -197,13 +194,9 @@ npm install
 npm run build
 ```
 
-The production build is created in:
+The production build is created in `frontend/dist/`.
 
-```text
-frontend/dist/
-```
-
-Run frontend unit tests with Node's built-in test runner:
+Run the frontend unit tests with Node's built-in test runner:
 
 ```bash
 cd frontend
@@ -233,13 +226,7 @@ cd backend
 mvn spring-boot:run
 ```
 
-Wait for the Spring Boot application to finish starting.
-
-The backend runs at:
-
-```text
-http://localhost:8080
-```
+Wait for the Spring Boot application to finish starting. The backend runs at `http://localhost:8080`.
 
 Check the API:
 
@@ -257,7 +244,11 @@ npm install
 npm run dev
 ```
 
-Open **http://localhost:5173** to play, or **http://localhost:5173/#editor** for the level editor.
+Then open:
+
+- **http://localhost:5173** to play
+- **http://localhost:5173/#editor** for the level editor
+- **http://localhost:5173/#gallery** for the public gallery
 
 ## ☁️ Production Deployment on Render
 
@@ -271,6 +262,8 @@ The deployment consists of:
 | Backend | `levelforge-backend` |
 | Frontend | `levelforge-frontend` |
 
+Render redeploys the frontend and backend automatically when `main` changes. The free tier sleeps when idle, so the first request can take up to a minute.
+
 ### Deployment Setup
 
 1. Log in at https://dashboard.render.com.
@@ -282,7 +275,7 @@ The deployment consists of:
 
 ### Environment Variables
 
-The deployment uses environment variables to configure the database connection, frontend API address, and CORS settings.
+The deployment uses environment variables to configure the database connection, frontend API address, CORS, and login tokens.
 
 Backend variables:
 
@@ -292,6 +285,7 @@ Backend variables:
 - `DB_USER`
 - `DB_PASSWORD`
 - `LEVELFORGE_CORS_ALLOWED_ORIGIN`
+- `JWT_SECRET` (optional locally; set a strong secret in production)
 
 Frontend variable:
 
@@ -309,12 +303,20 @@ These values must be configured in Render. Database passwords and other secrets 
 - **Arrow keys:** Move.
 - **Up arrow or Space:** Jump.
 - **R:** Restart the level.
-- **Esc (playtest only):** Return to the level editor. In normal play mode there is no editor to return to, so Esc does nothing there.
 - **Spikes (`^`) and pits:** Touching spikes or falling off the bottom respawns you at your last checkpoint (or the start).
 - **Blue flags:** Checkpoints. Touch one and it turns green; that's where you respawn now.
 - **Checkered flag:** The goal. Reaching it finishes the level and shows your time and deaths.
 
-The current proof of concept focuses on playing sample levels and using the level editor. Public level-sharing features are planned for future development.
+The **Play** tab loads the sample level. A share link (`/#play/<slug>`) loads that level instead.
+
+## Accounts
+
+The register and login forms are below the game.
+
+1. Enter a username and password in the **Register** form and submit it.
+2. Log in with the same details in the **Login** form.
+
+The login is remembered in the browser until the token expires, so the editor can publish levels with it. You do not need an account to play, browse the gallery, or save a level.
 
 ## How to Use the Level Editor
 
@@ -326,37 +328,34 @@ Open the **Level Editor** tab or go to `/#editor`.
 - **Scrolling:** Mouse wheel, arrow keys, middle-click drag, or the bar under the level.
 - **Level length:** Painting near the right edge adds 20 columns automatically, and the **− 10 / + 10** buttons change it by hand (20 to 1000 columns).
 - **Clear:** Reset to a blank level (can be undone).
+- **Save / Load:** Name the level and save it to the backend, or pick a saved level to load it back into the editor.
 
 Rules that keep every level playable: there is only one goal (placing it again moves it), the spawn, checkpoints, and goal never share a cell, and ground or spikes cannot be painted over them. The info line under the toolbar warns when a level has no goal.
 
-### Playtesting a Custom Level
+### Publishing and Sharing a Level
 
-Click **▶ Playtest** in the toolbar, or press **P** in the editor. This plays the level exactly as it is right now — you do not need to save it first, and it does not need to exist on the backend.
+1. Log in (see [Accounts](#accounts)).
+2. Make sure the level has a goal.
+3. Enter a level name and click **Publish**.
 
-While playtesting, the HUD shows the usual time and death count plus "Esc to return to editor", and a **← Back to editor (Esc)** button sits at the top right. Press **Esc**, click that button, or press **R** to restart the playtest run.
+The level is saved, made public, and a **Share link** appears with **Copy link** and **Open** buttons. Anyone with the link can play the level, and it shows up in the public gallery. The server also checks the level before publishing (for example, it must have a goal), and only the level's author can change or unpublish a published level.
 
-Returning to the editor restores the level you were editing, including unsaved changes, undo/redo history, and scroll position. What happened during the playtest (deaths, checkpoints reached, time) does not change the edited level.
+## Public Gallery
 
-For integration, `EditorScene.getLevel()` returns the current level as `LevelData` (for saving and playtesting), `EditorScene.playtest()` launches PlayScene with that level and sleeps the editor until the playtest ends, and `EditorScene.loadLevel(level)` loads a level into the editor.
+Open the **Public Gallery** tab or go to `/#gallery`. It lists every published level, newest first, with its name, creator, and publish date. Click **Play level** on a card to play it.
 
-### Publishing a Level (Beat-Before-Publish)
+## Searching Levels
 
-The **🔒 Publish** button in the toolbar is disabled until you have beaten your own level once. To unlock it:
+Use the search box below the game to find levels by name. Matching levels are listed with their name, author, and publish date. Playing a level straight from the search results and showing ratings are still being worked on (#10).
 
-1. Make sure the level has a goal (the info line under the toolbar warns when it does not).
-2. Click **▶ Playtest** (or press **P**) and reach the goal.
-3. Press **Esc** to return to the editor. **Publish** is now enabled; enter a level name and click it.
-
-The unlock applies to the exact level you beat. Changing any tile, the spawn, a checkpoint, or the goal locks Publish again until you beat the changed level. Publishing saves the level to the backend with `published: true` (the API's level documents have a new optional `published` field). The lock is enforced in the editor UI only; the backend does not yet verify that a level was beaten.
-
-### Level Format Example
+## Level Format Example
 
 ```json
 {
   "formatVersion": 1,
   "tileSize": 16,
   "spawn": { "x": 2, "y": 18 },
-  "rows": ["....", "...", "####"],
+  "rows": ["....", "....", "####"],
   "entities": [
     { "type": "checkpoint", "x": 20, "y": 18 },
     { "type": "goal", "x": 57, "y": 19 }
@@ -378,7 +377,7 @@ docker compose down
 
 ## Contributing
 
-We use a branch and pull request workflow. Team members should avoid pushing directly to `main`.
+We use a branch and pull request workflow. Team members should not push directly to `main`.
 
 ```bash
 git checkout main
@@ -391,52 +390,50 @@ git commit -m "Describe your change"
 git push -u origin your-branch-name
 ```
 
-Then open a pull request on GitHub and request a teammate review. Link the pull request to its corresponding issue on the project board.
+Then open a pull request on GitHub and request a teammate review. Link the pull request to its issue on the project board.
 
 ## Project Layout
 
 ```text
 backend/
   Dockerfile
+  pom.xml
   src/main/java/edu/temple/levelforge/
     LevelForgeApplication.java
-    model/
-      LevelDocument.java
-      User.java
-    repo/
-      LevelRepository.java
-      UserRepository.java
-    web/
-      LevelController.java
-      AuthController.java
-    config/
-      CorsConfig.java
-      SecurityConfig.java
-    dto/
-      UserBodyDto.java
-    bootstrap/
-      SampleLevelLoader.java
+    bootstrap/   SampleLevelLoader.java
+    config/      CorsConfig.java, SecurityConfig.java, JwtAuthenticationFilter.java
+    dto/         UserBodyDto.java
+    model/       LevelDocument.java, User.java
+    repo/        LevelRepository.java, UserRepository.java
+    service/     LevelService.java, LevelValidator.java, JwtService.java,
+                 LevelForgeUserDetailsService.java
+    web/         LevelController.java, AuthController.java
   src/main/resources/
     application.properties
+  src/test/java/edu/temple/levelforge/service/
+    LevelServiceTest.java, LevelValidatorTest.java
 
 frontend/
   .env.example
   index.html
   src/
-    main.ts
-    PlayScene.ts
-    EditorScene.ts
-    editorModel.ts
-    editorToolbar.ts
-    textures.ts
-    entities.ts
-    playProgress.ts
-    publishGate.ts
-    level.ts
+    main.ts            app entry, routing (#play, #editor, #gallery), save/publish
+    PlayScene.ts       game runtime
+    EditorScene.ts     level editor
+    editorModel.ts     editor state, undo/redo
+    editorToolbar.ts   editor toolbar, save/load/publish, share link
+    entities.ts        checkpoints and goal
+    playProgress.ts    respawn and finish tracking
+    level.ts           level types and fallback level
+    textures.ts        generated graphics
+    ApiClient.ts       login client
+    authentication.ts  register and login forms
+    sharing.ts         share links and saved login session
+    gallery.ts         public gallery
+    searchLevel.ts     level search
+    publishGate.ts     beat-before-publish helper (not wired in yet, #5)
   tests/
-    editorModel.test.ts
-    playProgress.test.ts
-    publishGate.test.ts
+    editorModel.test.ts, playProgress.test.ts, publishGate.test.ts, sharing.test.ts
 
 render.yaml
 docker-compose.yml
@@ -461,7 +458,7 @@ Make sure Docker Desktop is installed and running.
 
 **Frontend cannot reach the backend**
 
-For local development, make sure the backend is running at `http://localhost:8080` and check the browser console.
+For local development, make sure the backend is running at `http://localhost:8080` and check the browser console. On Render, wait up to a minute for the backend to wake up.
 
 **Backend connection refused on port 5432**
 
