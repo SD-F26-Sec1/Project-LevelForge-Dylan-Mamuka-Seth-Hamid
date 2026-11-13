@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -41,6 +42,13 @@ public class LevelService {
 
     public Optional<LevelDocument> find(String slug) {
         return levels.findById(slug);
+    }
+
+    public List<LevelDocument> search(String query, int page) {
+        return levels.findByNameContainingIgnoreCase(
+                query,
+                PageRequest.of(page - 1, 20)
+        ).getContent();
     }
 
     /**

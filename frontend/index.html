@@ -294,6 +294,20 @@
 
         <button type="submit">Login</button>
       </form>
+
+      <form id="search-form" action="#" method="post">
+        <input type="search" name="query" id="search-level">
+        <button type="submit">Search</button>
+      </form>
+
+      <!-- The list of search results -->
+      <div id="results-container" style="
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      ">
+
+      </div>
     </main>
 
     <script type="module" src="/src/main.ts"></script>

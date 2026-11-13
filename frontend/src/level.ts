@@ -35,6 +35,10 @@ export interface LevelDocument {
   author?: string | null;
   published?: boolean;
   publishedAt?: string | null;
+
+  /** A JSON array represented as a string.
+   * Not a good representation of the data, just a hack */
+  ratings: string;
 }
 
 /**

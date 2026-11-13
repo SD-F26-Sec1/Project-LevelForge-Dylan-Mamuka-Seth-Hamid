@@ -3,17 +3,12 @@ package edu.temple.levelforge.web;
 import edu.temple.levelforge.model.LevelDocument;
 import edu.temple.levelforge.service.LevelService;
 import java.util.List;
+
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 /**
  * Level API. Reading and saving work for guests; publishing needs a logged in
@@ -31,8 +26,16 @@ public class LevelController {
 
     /** List stored levels. {@code ?published=true} returns only public levels, newest first. */
     @GetMapping
-    public List<LevelDocument> list(@RequestParam(defaultValue = "false") boolean published) {
-        return levels.list(published);
+    public List<LevelDocument> list(@RequestParam(defaultValue = "false") boolean published, @RequestParam(required = false) String query, @RequestParam(required = false) Integer page) {
+        if (page == null) {
+            page = 1;
+        }
+
+        if (query == null) {
+            return levels.list(published);
+        } else {
+            return levels.search(query, page);
+        }
     }
 
     /** Fetch one level by its slug. This is what a share link loads. */

@@ -32,6 +32,9 @@ public class LevelDocument {
     @Column(nullable = false, columnDefinition = "text")
     private String data;
 
+    @Column(nullable = false, columnDefinition = "text")
+    private String ratings;
+  
     /** Username of the creator who published the level, or null if nobody has. */
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     @Column(length = 128)
@@ -78,6 +81,14 @@ public class LevelDocument {
 
     public void setData(String data) {
         this.data = data;
+    }
+
+    public String getRatings() {
+        return ratings;
+    }
+
+    public void setRatings(String ratings) {
+        this.ratings = ratings;
     }
 
     public String getAuthor() {
