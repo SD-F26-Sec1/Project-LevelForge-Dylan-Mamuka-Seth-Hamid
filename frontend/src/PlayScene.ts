@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import type { LevelData } from "./level";
-import { TEX, addBackdrop, createLevelTextures, solidTexture, type Backdrop } from "./textures";
+import { addBackdrop, createLevelTextures, createSkin, solidTexture, type Backdrop, type LevelSkin } from "./textures";
+import type { LoadedArt } from "./assetLoader";
 import { Checkpoint, createEntity, type Entity, type PlayContext } from "./entities";
 import { PlayProgress } from "./playProgress";
 
@@ -15,9 +16,12 @@ const JUMP_VELOCITY = -330;
  * - Checkpoints and the goal are Entity objects that react in onTouch().
  * - Reaching the goal ends the run and shows the time and death count.
  * - R restarts the level at any time.
+ * - Custom art the creator uploaded (if any) replaces the built-in art.
  */
 export class PlayScene extends Phaser.Scene implements PlayContext {
   private readonly level: LevelData;
+  private readonly art: LoadedArt;
+  private skin!: LevelSkin;
   private player!: Phaser.Physics.Arcade.Sprite;
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
   private levelHeightPx = 0;
@@ -26,9 +30,10 @@ export class PlayScene extends Phaser.Scene implements PlayContext {
   private entities: Entity[] = [];
   private hud!: Phaser.GameObjects.Text;
 
-  constructor(level: LevelData) {
+  constructor(level: LevelData, art: LoadedArt = {}) {
     super("play");
     this.level = level;
+    this.art = art;
   }
 
   create(): void {
@@ -38,6 +43,7 @@ export class PlayScene extends Phaser.Scene implements PlayContext {
     this.progress = new PlayProgress(this.level.spawn, this.time.now);
 
     createLevelTextures(this, tileSize);
+    this.skin = createSkin(this, this.art);
     this.backdrop = addBackdrop(this);
 
     const solids = this.physics.add.staticGroup();
@@ -50,17 +56,17 @@ export class PlayScene extends Phaser.Scene implements PlayContext {
 
         if (row.charAt(x) === "#") {
           const above = y > 0 ? this.level.rows[y - 1].charAt(x) : ".";
-          solids.create(tileX, tileY, solidTexture(above));
+          solids.create(tileX, tileY, solidTexture(above, this.skin));
         } else if (row.charAt(x) === "^") {
-          hazards.create(tileX, tileY, TEX.spikes);
+          hazards.create(tileX, tileY, this.skin.spikes);
         }
       }
     });
 
-    this.entities = (this.level.entities ?? []).map((data) => createEntity(this, data, tileSize));
+    this.entities = (this.level.entities ?? []).map((data) => createEntity(this, data, tileSize, this.skin));
 
     const start = this.cellToPlayerPosition(this.level.spawn);
-    this.player = this.physics.add.sprite(start.x, start.y, TEX.player).setDepth(5);
+    this.player = this.physics.add.sprite(start.x, start.y, this.skin.player).setDepth(5);
 
     this.player.setCollideWorldBounds(true);
     this.physics.add.collider(this.player, solids);

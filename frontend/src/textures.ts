@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import type { LoadedArt } from "./assetLoader";
 
 /**
  * Procedurally drawn art shared by the editor and the game, so the project
@@ -194,7 +195,88 @@ export function addBackdrop(scene: Phaser.Scene): Backdrop {
   };
 }
 
+/**
+ * Texture keys to draw each part of a level with. Levels without custom art
+ * use DEFAULT_SKIN, which is the built-in art above.
+ */
+export interface LevelSkin {
+  groundTop: string;
+  ground: string;
+  spikes: string;
+  checkpoint: string;
+  checkpointActive: string;
+  goal: string;
+  player: string;
+}
+
+export const DEFAULT_SKIN: LevelSkin = {
+  groundTop: TEX.groundTop,
+  ground: TEX.ground,
+  spikes: TEX.spikes,
+  checkpoint: TEX.checkpoint,
+  checkpointActive: TEX.checkpointActive,
+  goal: TEX.goal,
+  player: TEX.player,
+};
+
+// Textures are shared by the whole game, so each custom image is added once
+// and reused (for example when the player presses R to restart).
+const customKeys = new WeakMap<HTMLCanvasElement, string>();
+const activeCheckpoints = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
+let customKeyCount = 0;
+
+function addCanvasTexture(scene: Phaser.Scene, canvas: HTMLCanvasElement, name: string): string {
+  let key = customKeys.get(canvas);
+  if (!key) {
+    key = `lf-custom-${name}-${customKeyCount++}`;
+    customKeys.set(canvas, key);
+  }
+  if (!scene.textures.exists(key)) {
+    scene.textures.addCanvas(key, canvas);
+  }
+  return key;
+}
+
+/** A green-tinted copy of a custom checkpoint, shown once the player touches it. */
+function activeCheckpoint(canvas: HTMLCanvasElement): HTMLCanvasElement {
+  let active = activeCheckpoints.get(canvas);
+  if (!active) {
+    active = document.createElement("canvas");
+    active.width = canvas.width;
+    active.height = canvas.height;
+    const context = active.getContext("2d");
+    if (context) {
+      context.drawImage(canvas, 0, 0);
+      context.globalCompositeOperation = "source-atop";
+      context.fillStyle = "rgba(92, 214, 92, 0.45)";
+      context.fillRect(0, 0, active.width, active.height);
+    }
+    activeCheckpoints.set(canvas, active);
+  }
+  return active;
+}
+
+/**
+ * The skin for a level: custom art where the creator uploaded some, the
+ * built-in art everywhere else. Call after createLevelTextures().
+ */
+export function createSkin(scene: Phaser.Scene, art: LoadedArt = {}): LevelSkin {
+  const skin = { ...DEFAULT_SKIN };
+  if (art.ground) {
+    // One image for all ground, with or without grass on top.
+    skin.ground = skin.groundTop = addCanvasTexture(scene, art.ground, "ground");
+  }
+  if (art.spikes) skin.spikes = addCanvasTexture(scene, art.spikes, "spikes");
+  if (art.checkpoint) {
+    skin.checkpoint = addCanvasTexture(scene, art.checkpoint, "checkpoint");
+    skin.checkpointActive = addCanvasTexture(scene, activeCheckpoint(art.checkpoint), "checkpoint-active");
+  }
+  if (art.goal) skin.goal = addCanvasTexture(scene, art.goal, "goal");
+  if (art.player) skin.player = addCanvasTexture(scene, art.player, "player");
+  return skin;
+}
+
 /** Grass on top of solid tiles that have open space above them. */
-export function solidTexture(tileAbove: string): string {
-  return tileAbove === "#" ? TEX.ground : TEX.groundTop;
+export function solidTexture(tileAbove: string, skin: LevelSkin = DEFAULT_SKIN): string {
+  return tileAbove === "#" ? skin.ground : skin.groundTop;
 }

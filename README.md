@@ -54,6 +54,8 @@ Still in progress (see the project board):
 | POST | `/api/levels/{slug}/unpublish` | Removes a level from the gallery (login required, author only) |
 | POST | `/api/auth/register` | Creates an account |
 | POST | `/api/auth/login` | Logs in and returns a JWT |
+| POST | `/api/assets` | Uploads a custom art image as multipart field `file` (login required; PNG, JPEG, GIF or WebP, up to 256 KB, 50 per user) and returns its `uri` |
+| GET | `/api/assets/{id}` | Gets an uploaded image |
 
 Requests that need a login send the JWT as `Authorization: Bearer <token>`. The backend root URL does not serve a webpage. Use `/api/levels` to check that the API is up.
 
@@ -68,6 +70,7 @@ The level JSON in `data` contains:
 - `spawn`: Player starting position.
 - `rows`: Array of strings representing the level layout.
 - `entities`: Optional checkpoint and goal locations.
+- `assets`: Optional custom art, for example `{"ground": "/api/assets/<id>"}`. Slots are `ground`, `spikes`, `checkpoint`, `goal` and `player`. Any slot that is missing uses the built-in art.
 
 Tile symbols:
 
@@ -80,7 +83,6 @@ Tile symbols:
 - Playtesting from the editor, with a beat-before-publish rule (#5).
 - Rating levels (#10).
 - Reporting levels and moderation tools (#11).
-- Custom asset uploads (#12).
 - Controller support (#20).
 
 See the [LevelForge Project Board](https://github.com/orgs/SD-F26-Sec1/projects/11) for current priorities.
