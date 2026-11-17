@@ -305,6 +305,7 @@ These values must be configured in Render. Database passwords and other secrets 
 - **Arrow keys:** Move.
 - **Up arrow or Space:** Jump.
 - **R:** Restart the level.
+- **Game controller:** Left stick or d-pad to move, A (Cross on PlayStation) or d-pad up to jump, Start to restart. Works with Xbox, PlayStation and Switch Pro controllers over USB or Bluetooth. Press any button once after the page loads so the browser detects it.
 - **Spikes (`^`) and pits:** Touching spikes or falling off the bottom respawns you at your last checkpoint (or the start).
 - **Blue flags:** Checkpoints. Touch one and it turns green; that's where you respawn now.
 - **Checkered flag:** The goal. Reaching it finishes the level and shows your time and deaths.

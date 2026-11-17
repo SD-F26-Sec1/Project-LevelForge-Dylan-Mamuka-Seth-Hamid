@@ -129,6 +129,8 @@ function createGame(scene: Phaser.Scene): Phaser.Game {
     height: 360,
     backgroundColor: "#1d2230",
     pixelArt: true,
+    // Lets PlayScene read game controllers (see controls.ts).
+    input: { gamepad: true },
     physics: {
       default: "arcade",
       arcade: {
@@ -339,7 +341,7 @@ async function uploadArtToBackend(
 async function bootPlay(): Promise<void> {
   setText(
     "instructions",
-    "Arrow keys to move, up arrow or space to jump, R to restart. Blue flags are checkpoints; reach the checkered flag to finish. The level is fetched from the Spring Boot API at startup.",
+    "Arrow keys to move, up arrow or space to jump, R to restart. With a controller: left stick or d-pad to move, A to jump, Start to restart (press any button first so the browser sees it). Blue flags are checkpoints; reach the checkered flag to finish. The level is fetched from the Spring Boot API at startup.",
   );
 
   const sharedSlug = slugFromHash(window.location.hash);
