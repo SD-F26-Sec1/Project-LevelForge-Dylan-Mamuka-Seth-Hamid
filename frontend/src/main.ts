@@ -5,9 +5,12 @@ import { EditorScene } from "./EditorScene";
 import { mountEditorToolbar } from "./editorToolbar";
 import {
   FALLBACK_LEVEL,
+  type AssetSlot,
   type LevelData,
   type LevelDocument,
 } from "./level";
+import { loadLevelArt, type LoadedArt } from "./assetLoader";
+import { assetUrl, normalizeAssets } from "./customAssets";
 import initializeAuthentication from "./authentication";
 import { loadSession, shareUrl, slugFromHash } from "./sharing";
 import initializeSearchForm from "./searchLevel";
@@ -60,6 +63,26 @@ function describeLevel(document_: LevelDocument): string {
     : `"${document_.name}"`;
 }
 
+/** Parses a level's JSON and drops any custom art entries that aren't valid. */
+function parseLevelData(data: string): LevelData {
+  const level = JSON.parse(data) as LevelData;
+  if (level && typeof level === "object") {
+    const assets = normalizeAssets(level.assets);
+    if (assets) level.assets = assets;
+    else delete level.assets;
+  }
+  return level;
+}
+
+/** Downloads a level's custom art (if it has any). Missing images fall back to the built-in art. */
+async function loadArt(level: LevelData): Promise<{ art: LoadedArt; note: string }> {
+  const { art, failed } = await loadLevelArt(level.assets, API_BASE, level.tileSize);
+  return {
+    art,
+    note: failed.length > 0 ? " (some custom art could not be loaded)" : "",
+  };
+}
+
 async function fetchLevel(slug: string): Promise<LoadResult> {
   const response = await fetch(
     `${API_BASE}/api/levels/${encodeURIComponent(slug)}`,
@@ -76,7 +99,7 @@ async function fetchLevel(slug: string): Promise<LoadResult> {
   const document_ = (await response.json()) as LevelDocument;
 
   return {
-    level: JSON.parse(document_.data) as LevelData,
+    level: parseLevelData(document_.data),
     source: describeLevel(document_),
   };
 }
@@ -254,7 +277,7 @@ async function loadSavedLevel(
   let level: LevelData;
 
   try {
-    level = JSON.parse(document_.data) as LevelData;
+    level = parseLevelData(document_.data);
   } catch {
     throw new Error("The saved level contains invalid JSON data.");
   }
@@ -271,7 +294,46 @@ async function loadSavedLevel(
     throw new Error("The saved level has an invalid format.");
   }
 
-  scene.loadLevel(level);
+  const { art } = await loadArt(level);
+  scene.loadLevel(level, art);
+}
+
+/** Uploads an image to the backend and uses it for one part of the level in the editor. */
+async function uploadArtToBackend(
+  scene: EditorScene,
+  slot: AssetSlot,
+  file: File,
+): Promise<void> {
+  if (!loadSession()) {
+    throw new Error("Log in (below the game) to upload custom art.");
+  }
+
+  const form = new FormData();
+  form.append("file", file);
+
+  const response = await fetch(`${API_BASE}/api/assets`, {
+    method: "POST",
+    headers: authHeaders(),
+    body: form,
+  });
+
+  if (!response.ok) {
+    const fallback =
+      response.status === 401 || response.status === 403
+        ? "Your login may have expired. Log in again to upload."
+        : `Could not upload image (${response.status})`;
+    throw new Error(await errorMessage(response, fallback));
+  }
+
+  const { uri } = (await response.json()) as { uri: string };
+  const { art } = await loadLevelArt({ [slot]: uri }, API_BASE, scene.getLevel().tileSize);
+  const canvas = art[slot];
+
+  if (!canvas) {
+    throw new Error("The image uploaded but could not be shown. Try a different file.");
+  }
+
+  scene.setCustomArt(slot, uri, canvas);
 }
 
 async function bootPlay(): Promise<void> {
@@ -285,8 +347,9 @@ async function bootPlay(): Promise<void> {
   if (sharedSlug) {
     try {
       const { level, source } = await fetchLevel(sharedSlug);
-      setText("status", `Playing ${source}`);
-      createGame(new PlayScene(level));
+      const { art, note } = await loadArt(level);
+      setText("status", `Playing ${source}${note}`);
+      createGame(new PlayScene(level, art));
       // The shared level is running; do not start the sample level as well.
       return;
     } catch (error) {
@@ -297,11 +360,12 @@ async function bootPlay(): Promise<void> {
   }
 
   const { level, source } = await fetchSampleLevel();
+  const { art, note } = await loadArt(level);
 
   if (!sharedSlug) {
-    setText("status", `Level loaded from: ${source}`);
+    setText("status", `Level loaded from: ${source}${note}`);
   }
-  createGame(new PlayScene(level));
+  createGame(new PlayScene(level, art));
 }
 
 function bootEditor(): void {
@@ -324,6 +388,8 @@ function bootEditor(): void {
         saveLevel: (name) => saveLevelToBackend(scene, name),
         loadLevel: (slug) => loadSavedLevel(scene, slug),
         publishLevel: (name) => publishLevelToBackend(scene, name),
+        uploadArt: (slot, file) => uploadArtToBackend(scene, slot, file),
+        assetUrl: (uri) => assetUrl(API_BASE, uri),
       });
     }
   });

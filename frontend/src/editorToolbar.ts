@@ -2,7 +2,8 @@
 import type { Tool } from "./editorModel";
 import { MAX_COLS, MIN_COLS } from "./editorModel";
 import { EditorEvents, type EditorScene } from "./EditorScene";
-import type { LevelDocument } from "./level";
+import type { AssetSlot, LevelDocument } from "./level";
+import { ACCEPTED_IMAGE_TYPES, ASSET_SLOTS, MAX_ASSET_BYTES, uploadProblem } from "./customAssets";
 
 const TOOLS: { tool: Tool; label: string; key: string; swatch: string }[] = [
   { tool: "solid", label: "Ground", key: "1", swatch: "#4caf50" },
@@ -37,6 +38,10 @@ export interface EditorToolbarActions {
   loadLevel(slug: string): Promise<void>;
   /** Saves and publishes the level, then returns its share link. */
   publishLevel(name: string): Promise<string>;
+  /** Uploads an image and uses it as the art for one part of the level. */
+  uploadArt(slot: AssetSlot, file: File): Promise<void>;
+  /** Full URL for an asset URI, used for the preview thumbnails. */
+  assetUrl(uri: string): string;
 }
 
 function button(label: string, title: string): HTMLButtonElement {
@@ -357,7 +362,89 @@ export function mountEditorToolbar(
   const info = document.createElement("div");
   info.id = "editor-info";
 
-  container.append(palette, history, length, actionsGroup, shareGroup, info);
+  // ----- custom art (optional, closed by default) -----
+  const artPanel = document.createElement("details");
+  artPanel.id = "editor-art";
+
+  const artSummary = document.createElement("summary");
+  artSummary.textContent = "Custom art (optional)";
+
+  const artHint = document.createElement("p");
+  artHint.className = "art-hint";
+  artHint.textContent =
+    `Replace the built-in art with your own PNG, JPEG, GIF or WebP image ` +
+    `(up to ${MAX_ASSET_BYTES / 1024} KB). Images are scaled to fit one tile. ` +
+    `Log in to upload, then save or publish the level to keep your art.`;
+
+  const artGrid = document.createElement("div");
+  artGrid.className = "art-grid";
+
+  const artStatus = document.createElement("span");
+  artStatus.className = "toolbar-label";
+  artStatus.setAttribute("role", "status");
+
+  const artRows = new Map<AssetSlot, { preview: HTMLElement; reset: HTMLButtonElement }>();
+
+  for (const { slot, label } of ASSET_SLOTS) {
+    const row = document.createElement("div");
+    row.className = "art-slot";
+
+    const preview = document.createElement("span");
+    preview.className = "art-preview";
+
+    const name = document.createElement("span");
+    name.className = "art-name";
+    name.textContent = label;
+
+    const fileInput = document.createElement("input");
+    fileInput.type = "file";
+    fileInput.accept = ACCEPTED_IMAGE_TYPES.join(",");
+    fileInput.hidden = true;
+
+    const upload = button("Upload", `Upload your own ${label.toLowerCase()} image`);
+    const reset = button("Reset", `Go back to the built-in ${label.toLowerCase()} art`);
+
+    upload.addEventListener("click", () => fileInput.click());
+
+    fileInput.addEventListener("change", async () => {
+      const file = fileInput.files?.[0];
+      // Clear it so choosing the same file again still fires "change".
+      fileInput.value = "";
+      if (!file) return;
+
+      const problem = uploadProblem(file);
+      if (problem) {
+        artStatus.textContent = problem;
+        return;
+      }
+
+      upload.disabled = true;
+      artStatus.textContent = `Uploading ${label.toLowerCase()} art...`;
+
+      try {
+        await actions.uploadArt(slot, file);
+        artStatus.textContent = `${label} art updated. Save the level to keep it.`;
+      } catch (error) {
+        artStatus.textContent =
+          error instanceof Error ? error.message : "Could not upload image";
+      } finally {
+        upload.disabled = false;
+      }
+    });
+
+    reset.addEventListener("click", () => {
+      scene.setCustomArt(slot, null);
+      artStatus.textContent = `${label} is back to the built-in art.`;
+    });
+
+    row.append(preview, name, upload, reset, fileInput);
+    artGrid.append(row);
+    artRows.set(slot, { preview, reset });
+  }
+
+  artPanel.append(artSummary, artHint, artGrid, artStatus);
+
+  container.append(palette, history, length, actionsGroup, shareGroup, info, artPanel);
 
   // ----- scroll bar -----
   const scroll = document.getElementById(
@@ -399,6 +486,25 @@ export function mountEditorToolbar(
       : `${checkpoints} · no goal yet, place one with the Goal tool`;
 
     info.classList.toggle("warning", !stats.hasGoal);
+    syncArt();
+  };
+
+  const syncArt = () => {
+    const assets = scene.getAssets();
+    artRows.forEach(({ preview, reset }, slot) => {
+      const uri = assets[slot];
+      preview.replaceChildren();
+      preview.classList.toggle("custom", Boolean(uri));
+      if (uri) {
+        const image = document.createElement("img");
+        image.src = actions.assetUrl(uri);
+        image.alt = "";
+        preview.append(image);
+      } else {
+        preview.textContent = "Default";
+      }
+      reset.disabled = !uri;
+    });
   };
 
   const syncScroll = (scrollX: number, max: number) => {

@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import type { LevelEntity } from "./level";
-import { TEX } from "./textures";
+import { DEFAULT_SKIN, type LevelSkin } from "./textures";
 
 /** What an entity is allowed to ask the game to do when the player touches it. */
 export interface PlayContext {
@@ -26,9 +26,18 @@ export abstract class Entity {
 
 /** Touching it moves the player's respawn point here. */
 export class Checkpoint extends Entity {
+  constructor(
+    x: number,
+    y: number,
+    sprite: Phaser.Physics.Arcade.Image,
+    private readonly skin: LevelSkin = DEFAULT_SKIN,
+  ) {
+    super(x, y, sprite);
+  }
+
   onTouch(context: PlayContext): void {
     if (context.activateCheckpoint(this)) {
-      this.sprite.setTexture(TEX.checkpointActive);
+      this.sprite.setTexture(this.skin.checkpointActive);
       // small "pop" so the player notices it activated
       this.sprite.scene.tweens.add({
         targets: this.sprite,
@@ -40,7 +49,7 @@ export class Checkpoint extends Entity {
   }
 
   deactivate(): void {
-    this.sprite.setTexture(TEX.checkpoint);
+    this.sprite.setTexture(this.skin.checkpoint);
   }
 }
 
@@ -52,11 +61,18 @@ export class Goal extends Entity {
 }
 
 /** Builds the runtime object for one entity from the level data. */
-export function createEntity(scene: Phaser.Scene, data: LevelEntity, tileSize: number): Entity {
+export function createEntity(
+  scene: Phaser.Scene,
+  data: LevelEntity,
+  tileSize: number,
+  skin: LevelSkin = DEFAULT_SKIN,
+): Entity {
   const sprite = scene.physics.add.staticImage(
     data.x * tileSize + tileSize / 2,
     data.y * tileSize + tileSize / 2,
-    data.type === "goal" ? TEX.goal : TEX.checkpoint,
+    data.type === "goal" ? skin.goal : skin.checkpoint,
   );
-  return data.type === "goal" ? new Goal(data.x, data.y, sprite) : new Checkpoint(data.x, data.y, sprite);
+  return data.type === "goal"
+    ? new Goal(data.x, data.y, sprite)
+    : new Checkpoint(data.x, data.y, sprite, skin);
 }

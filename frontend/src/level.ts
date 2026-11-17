@@ -15,7 +15,18 @@ export interface LevelData {
    * entities still load. A level has at most one goal.
    */
   entities?: LevelEntity[];
+  /**
+   * Optional custom art uploaded by the creator. Each slot holds a URI from
+   * POST /api/assets (for example "/api/assets/<id>"). Any slot that is
+   * missing uses the built-in art, so levels without this field look the same.
+   */
+  assets?: LevelAssets;
 }
+
+/** The parts of a level that can use custom art. */
+export type AssetSlot = "ground" | "spikes" | "checkpoint" | "goal" | "player";
+
+export type LevelAssets = Partial<Record<AssetSlot, string>>;
 
 export type EntityType = "checkpoint" | "goal";
 

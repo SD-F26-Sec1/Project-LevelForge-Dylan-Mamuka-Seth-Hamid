@@ -1,7 +1,16 @@
 import Phaser from "phaser";
-import type { LevelData } from "./level";
+import type { AssetSlot, LevelAssets, LevelData } from "./level";
 import { LevelEditor, MAX_COLS, TILE, createBlankLevel, type Tool } from "./editorModel";
-import { TEX, addBackdrop, createLevelTextures, solidTexture, type Backdrop } from "./textures";
+import {
+  DEFAULT_SKIN,
+  addBackdrop,
+  createLevelTextures,
+  createSkin,
+  solidTexture,
+  type Backdrop,
+  type LevelSkin,
+} from "./textures";
+import type { LoadedArt } from "./assetLoader";
 
 const PAN_SPEED = 320;
 const WHEEL_SPEED = 0.6;
@@ -19,14 +28,22 @@ const SHORTCUT_TOOLS: Record<string, Tool> = {
 };
 
 /** Which texture previews each tool under the cursor. */
-const TOOL_PREVIEW: Record<Tool, string | null> = {
-  solid: TEX.groundTop,
-  hazard: TEX.spikes,
-  erase: null,
-  spawn: TEX.player,
-  checkpoint: TEX.checkpoint,
-  goal: TEX.goal,
-};
+function toolPreview(tool: Tool, skin: LevelSkin): string | null {
+  switch (tool) {
+    case "solid":
+      return skin.groundTop;
+    case "hazard":
+      return skin.spikes;
+    case "spawn":
+      return skin.player;
+    case "checkpoint":
+      return skin.checkpoint;
+    case "goal":
+      return skin.goal;
+    default:
+      return null;
+  }
+}
 
 /** Events EditorScene emits so the HTML toolbar (and later features) can react. */
 export const EditorEvents = {
@@ -47,6 +64,9 @@ export const EditorEvents = {
 export class EditorScene extends Phaser.Scene {
   private readonly editor: LevelEditor;
   private tool: Tool = "solid";
+  /** Custom art currently shown, and the texture keys it maps to. */
+  private art: LoadedArt = {};
+  private skin: LevelSkin = DEFAULT_SKIN;
   private tiles: (Phaser.GameObjects.Image | null)[][] = [];
   private entityImages: Phaser.GameObjects.Image[] = [];
   private spawnMarker!: Phaser.GameObjects.Image;
@@ -70,11 +90,12 @@ export class EditorScene extends Phaser.Scene {
   create(): void {
     const size = this.editor.tileSize;
     createLevelTextures(this, size);
+    this.skin = createSkin(this, this.art);
     this.backdrop = addBackdrop(this);
 
     this.gridLines = this.add.graphics().setDepth(1);
-    this.spawnMarker = this.add.image(0, 0, TEX.player).setDepth(4);
-    this.ghost = this.add.image(0, 0, TEX.groundTop).setAlpha(0.5).setDepth(5).setVisible(false);
+    this.spawnMarker = this.add.image(0, 0, this.skin.player).setDepth(4);
+    this.ghost = this.add.image(0, 0, this.skin.groundTop).setAlpha(0.5).setDepth(5).setVisible(false);
     this.hover = this.add
       .rectangle(0, 0, size, size)
       .setStrokeStyle(1, 0xffffff, 0.9)
@@ -119,11 +140,42 @@ export class EditorScene extends Phaser.Scene {
     return this.editor.getLevel();
   }
 
-  /** Replaces the level in the editor, for example one loaded from the API. */
-  loadLevel(level: LevelData): void {
+  /**
+   * Replaces the level in the editor, for example one loaded from the API.
+   * `art` is the level's custom art, already downloaded; leave it out to use
+   * the built-in art.
+   */
+  loadLevel(level: LevelData, art: LoadedArt = {}): void {
     this.editor.load(level);
+    this.art = { ...art };
+    this.skin = createSkin(this, this.art);
     this.renderAll();
+    this.refreshGhost();
     this.setupCamera();
+    this.emitChanged();
+  }
+
+  /** Custom art URIs for the level being edited, by slot. */
+  getAssets(): LevelAssets {
+    return this.editor.assets;
+  }
+
+  /**
+   * Uses an uploaded image for one part of the level (uri and canvas from
+   * the upload), or goes back to the built-in art when uri is null.
+   */
+  setCustomArt(slot: AssetSlot, uri: string | null, canvas?: HTMLCanvasElement): void {
+    this.editor.setAsset(slot, uri);
+    const art = { ...this.art };
+    if (uri !== null && canvas) {
+      art[slot] = canvas;
+    } else {
+      delete art[slot];
+    }
+    this.art = art;
+    this.skin = createSkin(this, art);
+    this.renderAll();
+    this.refreshGhost();
     this.emitChanged();
   }
 
@@ -318,7 +370,7 @@ export class EditorScene extends Phaser.Scene {
 
   private refreshGhost(): void {
     if (!this.ghost || !this.hover) return;
-    const preview = TOOL_PREVIEW[this.tool];
+    const preview = toolPreview(this.tool, this.skin);
     this.hover.setStrokeStyle(1, this.tool === "erase" ? 0xff6b6b : 0xffffff, 0.9);
     if (preview) this.ghost.setTexture(preview);
     this.ghost.setVisible(preview !== null && this.hover.visible);
@@ -353,8 +405,8 @@ export class EditorScene extends Phaser.Scene {
 
     const char = this.editor.tileAt(x, y);
     let key: string | null = null;
-    if (char === TILE.solid) key = solidTexture(this.editor.tileAt(x, y - 1));
-    else if (char === TILE.hazard) key = TEX.spikes;
+    if (char === TILE.solid) key = solidTexture(this.editor.tileAt(x, y - 1), this.skin);
+    else if (char === TILE.hazard) key = this.skin.spikes;
     if (!key) return;
 
     const size = this.editor.tileSize;
@@ -369,12 +421,12 @@ export class EditorScene extends Phaser.Scene {
     this.entityImages.forEach((image) => image.destroy());
     this.entityImages = this.editor.entities.map((entity) =>
       this.add
-        .image(center(entity.x), center(entity.y), entity.type === "goal" ? TEX.goal : TEX.checkpoint)
+        .image(center(entity.x), center(entity.y), entity.type === "goal" ? this.skin.goal : this.skin.checkpoint)
         .setDepth(3),
     );
 
     const { x, y } = this.editor.spawn;
-    this.spawnMarker.setPosition(center(x), center(y));
+    this.spawnMarker.setTexture(this.skin.player).setPosition(center(x), center(y));
   }
 
   private drawGrid(): void {

@@ -1,4 +1,4 @@
-import type { EntityType, LevelData, LevelEntity } from "./level";
+import type { AssetSlot, EntityType, LevelAssets, LevelData, LevelEntity } from "./level";
 
 /** The tools a creator can pick from the editor palette. */
 export type Tool = "solid" | "hazard" | "erase" | "spawn" | "checkpoint" | "goal";
@@ -52,13 +52,18 @@ export function createBlankLevel(
 
 /** Deep copy, so callers can never mutate the editor's internal level. */
 export function cloneLevel(level: LevelData): LevelData {
-  return {
+  const copy: LevelData = {
     formatVersion: level.formatVersion,
     tileSize: level.tileSize,
     spawn: { ...level.spawn },
     rows: [...level.rows],
     entities: (level.entities ?? []).map((entity) => ({ ...entity })),
   };
+  // Only levels with custom art get an "assets" field.
+  if (level.assets && Object.keys(level.assets).length > 0) {
+    copy.assets = { ...level.assets };
+  }
+  return copy;
 }
 
 /**
@@ -109,6 +114,34 @@ export class LevelEditor {
   get goal(): LevelEntity | undefined {
     const goal = this.current.entities.find((entity) => entity.type === "goal");
     return goal ? { ...goal } : undefined;
+  }
+
+  /** Custom art URIs by slot. Empty when the level uses the built-in art. */
+  get assets(): LevelAssets {
+    return { ...this.current.assets };
+  }
+
+  /**
+   * Sets or removes (uri = null) the custom art for one slot. Art is a level
+   * setting rather than an edit, so it isn't part of undo history and Clear
+   * keeps it. Returns true if the level changed.
+   */
+  setAsset(slot: AssetSlot, uri: string | null): boolean {
+    if ((this.current.assets?.[slot] ?? null) === uri) {
+      return false;
+    }
+    const next: LevelAssets = { ...this.current.assets };
+    if (uri === null) {
+      delete next[slot];
+    } else {
+      next[slot] = uri;
+    }
+    if (Object.keys(next).length > 0) {
+      this.current.assets = next;
+    } else {
+      delete this.current.assets;
+    }
+    return true;
   }
 
   get checkpointCount(): number {
@@ -191,6 +224,9 @@ export class LevelEditor {
   /** Wipes the level back to a blank one of the same size. Undoable. */
   clear(): void {
     const blank = createBlankLevel(this.width, this.height, this.tileSize);
+    if (this.current.assets) {
+      blank.assets = { ...this.current.assets };
+    }
     if (JSON.stringify(this.getLevel()) === JSON.stringify(blank)) {
       return;
     }

@@ -233,3 +233,53 @@ test("growing during a drag is undone together with the drag", () => {
   assert.equal(editor.tileAt(18, 2), TILE.empty);
   assert.equal(editor.canUndo(), false);
 });
+
+// ---------- custom art ----------
+
+const ART = "/api/assets/0f8fad5b-d9cb-469f-a165-70867728950e";
+
+test("new levels have no custom art and no assets field", () => {
+  const editor = new LevelEditor(createBlankLevel(20, 6));
+  assert.deepEqual(editor.assets, {});
+  assert.equal("assets" in editor.getLevel(), false);
+});
+
+test("custom art can be set and reset per slot", () => {
+  const editor = new LevelEditor(createBlankLevel(20, 6));
+  assert.equal(editor.setAsset("ground", ART), true);
+  assert.equal(editor.setAsset("ground", ART), false);
+  assert.deepEqual(editor.getLevel().assets, { ground: ART });
+
+  assert.equal(editor.setAsset("ground", null), true);
+  assert.equal("assets" in editor.getLevel(), false);
+  assert.equal(editor.setAsset("ground", null), false);
+});
+
+test("custom art survives copies, loading, clear and undo", () => {
+  const level = createBlankLevel(20, 6);
+  level.assets = { player: ART };
+  const editor = new LevelEditor(level);
+  assert.deepEqual(editor.getLevel().assets, { player: ART });
+
+  editor.apply("solid", 5, 1);
+  editor.undo();
+  assert.deepEqual(editor.assets, { player: ART });
+
+  editor.apply("solid", 5, 1);
+  editor.clear();
+  assert.deepEqual(editor.assets, { player: ART });
+  assert.equal(editor.tileAt(5, 1), TILE.empty);
+});
+
+test("clearing a blank level that only has custom art changes nothing", () => {
+  const editor = new LevelEditor(createBlankLevel(20, 6));
+  editor.setAsset("spikes", ART);
+  editor.clear();
+  assert.equal(editor.canUndo(), false);
+});
+
+test("changing art is not an undo step", () => {
+  const editor = new LevelEditor(createBlankLevel(20, 6));
+  editor.setAsset("goal", ART);
+  assert.equal(editor.canUndo(), false);
+});
