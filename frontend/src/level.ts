@@ -46,6 +46,8 @@ export interface LevelDocument {
   author?: string | null;
   published?: boolean;
   publishedAt?: string | null;
+  /** How many times the level was opened in Play. Set by the server. */
+  plays?: number;
 
   /** A JSON array represented as a string.
    * Not a good representation of the data, just a hack */

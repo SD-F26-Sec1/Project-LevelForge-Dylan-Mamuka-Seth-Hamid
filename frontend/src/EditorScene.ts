@@ -81,6 +81,11 @@ export class EditorScene extends Phaser.Scene {
   private lastCell: { x: number; y: number } | null = null;
   private lastScrollX = Number.NaN;
   private lastMaxScroll = Number.NaN;
+  private markReady!: () => void;
+  /** Resolves once the scene has been created and can load levels. */
+  readonly ready = new Promise<void>((resolve) => {
+    this.markReady = resolve;
+  });
 
   constructor(level: LevelData = createBlankLevel()) {
     super("editor");
@@ -105,6 +110,7 @@ export class EditorScene extends Phaser.Scene {
     this.renderAll();
     this.setupCamera();
     this.setupInput();
+    this.markReady();
   }
 
   update(_time: number, delta: number): void {
@@ -289,9 +295,10 @@ export class EditorScene extends Phaser.Scene {
     // fired twice for Ctrl/Cmd combinations. Typing in a text field is ignored.
     const onKeyDown = (event: KeyboardEvent) => this.handleShortcut(event);
     window.addEventListener("keydown", onKeyDown);
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-      window.removeEventListener("keydown", onKeyDown);
-    });
+    // SHUTDOWN covers a scene restart, DESTROY covers leaving the editor page.
+    const removeShortcuts = () => window.removeEventListener("keydown", onKeyDown);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, removeShortcuts);
+    this.events.once(Phaser.Scenes.Events.DESTROY, removeShortcuts);
   }
 
   private handleShortcut(event: KeyboardEvent): void {

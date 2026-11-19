@@ -19,7 +19,7 @@ export const TEX = {
   hillsNear: "lf-hills-near",
 } as const;
 
-const PALETTE = {
+export const PALETTE = {
   dirt: 0x7a4a2c,
   dirtDark: 0x5e3820,
   dirtLight: 0x93603c,
@@ -45,8 +45,8 @@ const PALETTE = {
 } as const;
 
 // Fixed "random" speckle positions so every dirt tile looks the same.
-const DARK_SPECKS: [number, number][] = [[2, 7], [9, 9], [5, 12], [12, 13], [13, 6], [7, 4]];
-const LIGHT_SPECKS: [number, number][] = [[4, 9], [11, 11], [1, 13], [8, 14], [14, 9]];
+export const DARK_SPECKS: [number, number][] = [[2, 7], [9, 9], [5, 12], [12, 13], [13, 6], [7, 4]];
+export const LIGHT_SPECKS: [number, number][] = [[4, 9], [11, 11], [1, 13], [8, 14], [14, 9]];
 
 export function createLevelTextures(scene: Phaser.Scene, tileSize: number): void {
   if (scene.textures.exists(TEX.ground)) {

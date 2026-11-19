@@ -1,0 +1,52 @@
+import type { LevelData, LevelDocument } from "../level";
+import { parseLevelData } from "../api";
+import { playsLabel } from "../levelLists";
+import { editHash } from "../router";
+import { playHash } from "../sharing";
+import { el } from "./dom";
+import { levelThumbnail } from "./tileArt";
+
+/** A level in a grid: thumbnail, name, creator, plays and actions. */
+export function levelCard(level: LevelDocument, options: { mine?: boolean } = {}): HTMLElement {
+  let data: LevelData | null = null;
+  try {
+    data = parseLevelData(level.data);
+  } catch {
+    // Show the card without a picture.
+  }
+
+  const playLink = playHash(level.slug);
+  const thumb = el("a", { class: "level-thumb", href: playLink, "aria-label": `Play ${level.name}` });
+  if (data) thumb.append(levelThumbnail(data));
+
+  const meta = el("p", { class: "level-meta" });
+  if (!options.mine) {
+    meta.append(el("span", { text: level.author ? `by ${level.author}` : "Sample level" }));
+  }
+  if (level.published) {
+    meta.append(el("span", { text: playsLabel(level.plays) }));
+  } else {
+    meta.append(el("span", { class: "badge badge-draft", text: "Draft" }));
+  }
+
+  const actions = el("div", { class: "level-actions" });
+  actions.append(el("a", { class: "button button-small", href: playLink, text: "Play" }));
+  if (options.mine) {
+    actions.append(el("a", { class: "button button-small button-quiet", href: editHash(level.slug), text: "Edit" }));
+  }
+
+  return el(
+    "article",
+    { class: "level-card" },
+    thumb,
+    el("div", { class: "level-card-body" }, el("h3", {}, el("a", { href: playLink, text: level.name || "Untitled level" })), meta, actions),
+  );
+}
+
+/** A grid of level cards, or a message when there are none. */
+export function levelGrid(levels: LevelDocument[], empty: Node | string, options: { mine?: boolean } = {}): HTMLElement {
+  if (levels.length === 0) {
+    return el("div", { class: "empty-state" }, empty);
+  }
+  return el("div", { class: "level-grid" }, ...levels.map((level) => levelCard(level, options)));
+}

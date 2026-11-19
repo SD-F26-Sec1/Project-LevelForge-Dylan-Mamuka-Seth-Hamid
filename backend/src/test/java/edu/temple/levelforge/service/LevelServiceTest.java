@@ -38,6 +38,12 @@ class LevelServiceTest {
     void setUp() {
         LevelRepository repo = mock(LevelRepository.class);
         when(repo.findById(any())).thenAnswer(call -> Optional.ofNullable(store.get(call.<String>getArgument(0))));
+        when(repo.incrementPlays(any())).thenAnswer(call -> {
+            LevelDocument level = store.get(call.<String>getArgument(0));
+            if (level == null) return 0;
+            level.setPlays(level.getPlays() + 1);
+            return 1;
+        });
         when(repo.save(any())).thenAnswer(call -> {
             LevelDocument level = call.getArgument(0);
             store.put(level.getSlug(), level);
@@ -116,5 +122,27 @@ class LevelServiceTest {
         assertStatus(() -> service.save(new LevelDocument("castle", "Mine now", NO_GOAL), null), HttpStatus.FORBIDDEN);
         assertStatus(() -> service.save(new LevelDocument("castle", "Mine now", NO_GOAL), "seth"), HttpStatus.FORBIDDEN);
         assertThat(store.get("castle").getName()).isEqualTo("Castle");
+    }
+
+    @Test
+    void recordPlayCountsEachPlay() {
+        service.save(new LevelDocument("castle", "Castle", PLAYABLE), "dylan");
+
+        assertThat(service.recordPlay("castle")).isEqualTo(1);
+        assertThat(service.recordPlay("castle")).isEqualTo(2);
+    }
+
+    @Test
+    void recordPlayOnMissingLevelIsNotFound() {
+        assertStatus(() -> service.recordPlay("nope"), HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void savingAgainKeepsThePlayCount() {
+        service.save(new LevelDocument("castle", "Castle", PLAYABLE), "dylan");
+        service.recordPlay("castle");
+        service.save(new LevelDocument("castle", "Castle v2", PLAYABLE), "dylan");
+
+        assertThat(service.find("castle").orElseThrow().getPlays()).isEqualTo(1);
     }
 }

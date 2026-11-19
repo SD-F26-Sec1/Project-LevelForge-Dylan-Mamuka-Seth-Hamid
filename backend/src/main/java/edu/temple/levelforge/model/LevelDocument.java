@@ -50,6 +50,11 @@ public class LevelDocument {
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private Instant publishedAt;
 
+    /** How many times the level has been opened in Play. Used to rank levels by popularity. */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    @Column(nullable = false, columnDefinition = "integer not null default 0")
+    private int plays;
+
     protected LevelDocument() {
         // Required by JPA.
     }
@@ -114,5 +119,13 @@ public class LevelDocument {
 
     public void setPublishedAt(Instant publishedAt) {
         this.publishedAt = publishedAt;
+    }
+
+    public int getPlays() {
+        return plays;
+    }
+
+    public void setPlays(int plays) {
+        this.plays = plays;
     }
 }

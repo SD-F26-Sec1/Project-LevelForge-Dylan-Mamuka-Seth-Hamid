@@ -1,79 +1,24 @@
-
 <!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Build a platformer level in your browser, then share it with a link." />
     <title>LevelForge</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 16' shape-rendering='crispEdges'%3E%3Crect y='1' width='12' height='15' rx='3' fill='%23f2c14e'/%3E%3Crect x='1' y='12' width='10' height='3' fill='%23d9a62e'/%3E%3Crect x='2' y='5' width='3' height='4' fill='%23fff'/%3E%3Crect x='7' y='5' width='3' height='4' fill='%23fff'/%3E%3Crect x='3' y='6' width='2' height='3' fill='%231b1f2a'/%3E%3Crect x='8' y='6' width='2' height='3' fill='%231b1f2a'/%3E%3C/svg%3E" />
 
     <link rel="stylesheet" href="/src/style.css" />
   </head>
 
   <body>
-    <main>
-      <h1>LevelForge</h1>
+    <a class="skip-link" href="#app">Skip to content</a>
+    <header id="site-header" class="site-header"></header>
 
-      <p id="instructions">
-        Arrow keys to move, up arrow or space to jump.
-      </p>
+    <main id="app" tabindex="-1"></main>
 
-      <nav>
-        <a href="#play" data-mode="play">Play</a>
-        <a href="#editor" data-mode="editor">Level Editor</a>
-        <a href="#gallery" data-mode="gallery">Public Gallery</a>
-      </nav>
-
-      <div id="status">Loading level...</div>
-
-      <section id="public-gallery" hidden aria-labelledby="gallery-heading">
-        <h2 id="gallery-heading">Public Level Gallery</h2>
-        <p>Browse and play levels published by the LevelForge community.</p>
-        <div id="gallery-status" role="status" aria-live="polite"></div>
-        <div id="gallery-list" class="gallery-grid"></div>
-      </section>
-
-      <div id="editor-toolbar" hidden></div>
-
-      <input
-        id="editor-scroll"
-        type="range"
-        min="0"
-        max="0"
-        value="0"
-        hidden
-        aria-label="Scroll through level"
-      />
-
-      <div id="game"></div>
-
-      <form id="register-form" method="post">
-        <label for="register-username">Username</label>
-        <input id="register-username" name="username" type="text" />
-
-        <label for="register-password">Password</label>
-        <input id="register-password" name="password" type="password" />
-
-        <button type="submit">Register</button>
-      </form>
-
-      <form id="login-form" action="#" method="post">
-        <label for="login-username">Username</label>
-        <input id="login-username" name="username" type="text" />
-
-        <label for="login-password">Password</label>
-        <input id="login-password" name="password" type="password" />
-
-        <button type="submit">Login</button>
-      </form>
-
-      <form id="search-form" action="#" method="post">
-        <input type="search" name="query" id="search-level">
-        <button type="submit">Search</button>
-      </form>
-
-      <!-- The list of search results -->
-      <div id="results-container"></div>
-    </main>
+    <footer class="site-footer">
+      <p>LevelForge, a CIS 3296 Software Design project at Temple University.</p>
+    </footer>
 
     <script type="module" src="/src/main.ts"></script>
   </body>

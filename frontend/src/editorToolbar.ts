@@ -63,6 +63,7 @@ export function mountEditorToolbar(
   container: HTMLElement,
   scene: EditorScene,
   actions: EditorToolbarActions,
+  options: { initialName?: string } = {},
 ): void {
   container.innerHTML = "";
   container.hidden = false;
@@ -146,6 +147,7 @@ export function mountEditorToolbar(
   nameInput.placeholder = "Level name";
   nameInput.maxLength = 120;
   nameInput.setAttribute("aria-label", "Level name");
+  nameInput.value = options.initialName ?? "";
 
   // Prevent game keyboard controls from interfering with text input.
   nameInput.addEventListener("keydown", (event) => {
