@@ -4,6 +4,7 @@ import { addBackdrop, createLevelTextures, createSkin, solidTexture, type Backdr
 import type { LoadedArt } from "./assetLoader";
 import { Checkpoint, createEntity, type Entity, type PlayContext } from "./entities";
 import { PlayProgress } from "./playProgress";
+import { STANDARD_BUTTONS, padSnapshot, readControls } from "./controls";
 
 const MOVE_SPEED = 160;
 const JUMP_VELOCITY = -330;
@@ -13,6 +14,7 @@ const JUMP_VELOCITY = -330;
  *
  * - Spikes and falling out of the level send the player back to the last
  *   checkpoint they touched (or the spawn point).
+ * - Arrow keys or a game controller move and jump (see controls.ts).
  * - Checkpoints and the goal are Entity objects that react in onTouch().
  * - Reaching the goal ends the run and shows the time and death count.
  * - R restarts the level at any time.
@@ -88,6 +90,13 @@ export class PlayScene extends Phaser.Scene implements PlayContext {
 
     this.cursors = this.input.keyboard!.createCursorKeys();
     this.input.keyboard!.on("keydown-R", () => this.scene.restart());
+    // gamepad is only set when the game config turns gamepad input on.
+    this.input.gamepad?.on(
+      Phaser.Input.Gamepad.Events.BUTTON_DOWN,
+      (_pad: Phaser.Input.Gamepad.Gamepad, button: Phaser.Input.Gamepad.Button) => {
+        if (button.index === STANDARD_BUTTONS.start) this.scene.restart();
+      },
+    );
 
     this.hud = this.add
       .text(8, 6, "", { fontFamily: "system-ui, sans-serif", fontSize: "12px", color: "#e6e8ee" })
@@ -106,16 +115,19 @@ export class PlayScene extends Phaser.Scene implements PlayContext {
 
     const body = this.player.body as Phaser.Physics.Arcade.Body;
 
-    if (this.cursors.left.isDown) {
-      this.player.setVelocityX(-MOVE_SPEED);
-    } else if (this.cursors.right.isDown) {
-      this.player.setVelocityX(MOVE_SPEED);
-    } else {
-      this.player.setVelocityX(0);
-    }
+    const controls = readControls(
+      {
+        left: this.cursors.left.isDown,
+        right: this.cursors.right.isDown,
+        up: this.cursors.up.isDown,
+        space: this.cursors.space.isDown,
+      },
+      padSnapshot(this.activePad()),
+    );
 
-    const wantsJump = this.cursors.up.isDown || this.cursors.space.isDown;
-    if (wantsJump && body.blocked.down) {
+    this.player.setVelocityX(controls.move * MOVE_SPEED);
+
+    if (controls.jump && body.blocked.down) {
       this.player.setVelocityY(JUMP_VELOCITY);
     }
 
@@ -156,6 +168,15 @@ export class PlayScene extends Phaser.Scene implements PlayContext {
     this.cameras.main.flash(120, 224, 82, 82);
   }
 
+  /** The first connected controller, if any. Browsers only report one after a button is pressed. */
+  private activePad(): Phaser.Input.Gamepad.Gamepad | undefined {
+    return this.input.gamepad?.getAll().find((pad) => pad.connected);
+  }
+
+  private restartHint(): string {
+    return this.activePad() ? "R or Start" : "R";
+  }
+
   private cellToPlayerPosition(cell: { x: number; y: number }): { x: number; y: number } {
     const tileSize = this.level.tileSize;
     return { x: cell.x * tileSize + tileSize / 2, y: cell.y * tileSize };
@@ -165,7 +186,7 @@ export class PlayScene extends Phaser.Scene implements PlayContext {
     const seconds = this.progress.elapsedSeconds(this.time.now).toFixed(1);
     const hasGoal = (this.level.entities ?? []).some((e) => e.type === "goal");
     const goalHint = hasGoal ? "" : "   (this level has no goal)";
-    this.hud.setText(`Time ${seconds}s   Deaths ${this.progress.deaths}   R to restart${goalHint}`);
+    this.hud.setText(`Time ${seconds}s   Deaths ${this.progress.deaths}   ${this.restartHint()} to restart${goalHint}`);
   }
 
   private showCompleteBanner(): void {
@@ -192,7 +213,7 @@ export class PlayScene extends Phaser.Scene implements PlayContext {
       .text(
         width / 2,
         height / 2 + 18,
-        `${seconds}s · ${deaths} death${deaths === 1 ? "" : "s"}\nPress R to play again`,
+        `${seconds}s · ${deaths} death${deaths === 1 ? "" : "s"}\nPress ${this.restartHint()} to play again`,
         { fontFamily: "system-ui, sans-serif", fontSize: "14px", color: "#e6e8ee", align: "center" },
       )
       .setOrigin(0.5)
