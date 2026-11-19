@@ -4,6 +4,7 @@ import { MAX_COLS, MIN_COLS } from "./editorModel";
 import { EditorEvents, type EditorScene } from "./EditorScene";
 import type { AssetSlot, LevelDocument } from "./level";
 import { ACCEPTED_IMAGE_TYPES, ASSET_SLOTS, MAX_ASSET_BYTES, uploadProblem } from "./customAssets";
+import { PublishGate, hasGoal } from "./publishGate";
 
 const TOOLS: { tool: Tool; label: string; key: string; swatch: string }[] = [
   { tool: "solid", label: "Ground", key: "1", swatch: "#4caf50" },
@@ -42,6 +43,8 @@ export interface EditorToolbarActions {
   uploadArt(slot: AssetSlot, file: File): Promise<void>;
   /** Full URL for an asset URI, used for the preview thumbnails. */
   assetUrl(uri: string): string;
+  /** Launches a live playtest of the current level in an overlay. */
+  playtestLevel(): void;
 }
 
 function button(label: string, title: string): HTMLButtonElement {
@@ -63,9 +66,12 @@ export function mountEditorToolbar(
   container: HTMLElement,
   scene: EditorScene,
   actions: EditorToolbarActions,
-): void {
+): { markPlaytestBeaten: () => void } {
   container.innerHTML = "";
   container.hidden = false;
+
+  // ----- beat-before-publish gate -----
+  const gate = new PublishGate();
 
   // ----- palette -----
   const palette = group("Tile palette");
@@ -109,6 +115,13 @@ export function mountEditorToolbar(
   });
 
   history.append(undoBtn, redoBtn, clearBtn);
+
+  // ----- playtest -----
+  const playtestGroup = group("Playtest");
+  const playtestBtn = button("▶ Playtest", "Play your level as it is right now");
+  playtestBtn.id = "playtest-btn";
+  playtestBtn.addEventListener("click", () => actions.playtestLevel());
+  playtestGroup.append(playtestBtn);
 
   // ----- length -----
   const length = group("Level length");
@@ -299,6 +312,8 @@ export function mountEditorToolbar(
 
     try {
       await actions.loadLevel(slug);
+      gate.reset();
+      syncLevel();
       actionStatus.textContent = "Level loaded successfully!";
     } catch (error) {
       actionStatus.textContent =
@@ -444,7 +459,7 @@ export function mountEditorToolbar(
 
   artPanel.append(artSummary, artHint, artGrid, artStatus);
 
-  container.append(palette, history, length, actionsGroup, shareGroup, info, artPanel);
+  container.append(palette, history, playtestGroup, length, actionsGroup, shareGroup, info, artPanel);
 
   // ----- scroll bar -----
   const scroll = document.getElementById(
@@ -471,6 +486,7 @@ export function mountEditorToolbar(
 
   const syncLevel = () => {
     const stats = scene.getStats();
+    const level = scene.getLevel();
     undoBtn.disabled = !scene.canUndo();
     redoBtn.disabled = !scene.canRedo();
     shorterBtn.disabled = stats.columns <= MIN_COLS;
@@ -486,6 +502,19 @@ export function mountEditorToolbar(
       : `${checkpoints} · no goal yet, place one with the Goal tool`;
 
     info.classList.toggle("warning", !stats.hasGoal);
+
+    // Beat-before-publish gate: update Publish button state.
+    const canPub = gate.canPublish(level);
+    // Only override disabled when not currently in an async publish flow.
+    if (!saveBtn.disabled) {
+      publishBtn.disabled = !canPub;
+    }
+    publishBtn.title = canPub
+      ? "Save this level, make it public and get a link to share"
+      : hasGoal(level)
+        ? "Beat your level in a playtest to unlock publishing"
+        : "Place a goal tile, then beat your level to unlock publishing";
+
     syncArt();
   };
 
@@ -524,4 +553,11 @@ export function mountEditorToolbar(
 
   // Retrieve saved levels when the toolbar first appears.
   void refreshLevels();
+
+  return {
+    markPlaytestBeaten: () => {
+      gate.markBeaten(scene.getLevel());
+      syncLevel();
+    },
+  };
 }

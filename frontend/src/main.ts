@@ -383,13 +383,60 @@ function bootEditor(): void {
     const toolbar = document.getElementById("editor-toolbar");
 
     if (toolbar) {
-      mountEditorToolbar(toolbar, scene, {
+      const toolbarControls = mountEditorToolbar(toolbar, scene, {
         listLevels: listSavedLevels,
         saveLevel: (name) => saveLevelToBackend(scene, name),
         loadLevel: (slug) => loadSavedLevel(scene, slug),
         publishLevel: (name) => publishLevelToBackend(scene, name),
         uploadArt: (slot, file) => uploadArtToBackend(scene, slot, file),
         assetUrl: (uri) => assetUrl(API_BASE, uri),
+        playtestLevel: () => {
+          const level = scene.getLevel();
+          const artSnapshot = scene.getArt();
+
+          // Build a <dialog> overlay to host the playtest Phaser game.
+          const overlay = document.createElement("dialog");
+          overlay.id = "playtest-overlay";
+          overlay.setAttribute("aria-label", "Playtest");
+
+          const closeBtn = document.createElement("button");
+          closeBtn.type = "button";
+          closeBtn.textContent = "✕ Close playtest";
+          closeBtn.id = "playtest-close";
+
+          const gameHost = document.createElement("div");
+          gameHost.id = "playtest-game";
+
+          overlay.append(closeBtn, gameHost);
+          document.body.append(overlay);
+          overlay.showModal();
+
+          const playtestScene = new PlayScene(level, artSnapshot, () => {
+            toolbarControls.markPlaytestBeaten();
+          });
+
+          const playtestGame = new Phaser.Game({
+            type: Phaser.AUTO,
+            parent: "playtest-game",
+            width: 640,
+            height: 360,
+            backgroundColor: "#1d2230",
+            pixelArt: true,
+            physics: {
+              default: "arcade",
+              arcade: { gravity: { x: 0, y: 900 }, debug: false },
+            },
+            scene: playtestScene,
+          });
+
+          const closePlaytest = () => {
+            playtestGame.destroy(true);
+            overlay.remove();
+          };
+
+          closeBtn.addEventListener("click", closePlaytest);
+          overlay.addEventListener("cancel", closePlaytest); // Esc key
+        },
       });
     }
   });

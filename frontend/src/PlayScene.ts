@@ -4,6 +4,7 @@ import { addBackdrop, createLevelTextures, createSkin, solidTexture, type Backdr
 import type { LoadedArt } from "./assetLoader";
 import { Checkpoint, createEntity, type Entity, type PlayContext } from "./entities";
 import { PlayProgress } from "./playProgress";
+import { PLAYTEST_BEATEN } from "./publishGate";
 
 const MOVE_SPEED = 160;
 const JUMP_VELOCITY = -330;
@@ -21,6 +22,7 @@ const JUMP_VELOCITY = -330;
 export class PlayScene extends Phaser.Scene implements PlayContext {
   private readonly level: LevelData;
   private readonly art: LoadedArt;
+  private readonly onBeaten: ((level: LevelData) => void) | undefined;
   private skin!: LevelSkin;
   private player!: Phaser.Physics.Arcade.Sprite;
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
@@ -30,10 +32,11 @@ export class PlayScene extends Phaser.Scene implements PlayContext {
   private entities: Entity[] = [];
   private hud!: Phaser.GameObjects.Text;
 
-  constructor(level: LevelData, art: LoadedArt = {}) {
+  constructor(level: LevelData, art: LoadedArt = {}, onBeaten?: (level: LevelData) => void) {
     super("play");
     this.level = level;
     this.art = art;
+    this.onBeaten = onBeaten;
   }
 
   create(): void {
@@ -143,6 +146,13 @@ export class PlayScene extends Phaser.Scene implements PlayContext {
     }
     this.player.setVelocity(0, 0);
     (this.player.body as Phaser.Physics.Arcade.Body).setAllowGravity(false);
+    // Notify the editor's publish gate that this level was beaten.
+    if (this.onBeaten) {
+      this.onBeaten(this.level);
+    } else {
+      // In standalone play mode, emit on the global game event bus.
+      this.game.events.emit(PLAYTEST_BEATEN, this.level);
+    }
     this.showCompleteBanner();
   }
 
