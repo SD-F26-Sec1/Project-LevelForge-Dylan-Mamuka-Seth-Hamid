@@ -1075,3 +1075,84 @@ main.view-auth {
     transform: none;
   }
 }
+
+
+/* Community reports and moderation */
+
+.browse-feedback {
+  min-height: 1.5em;
+  margin: -12px 0 16px;
+  color: var(--gold);
+}
+
+.browse-feedback:empty {
+  display: none;
+}
+
+.moderation-panel {
+  margin: 44px 0 56px;
+  display: grid;
+  gap: 14px;
+}
+
+.moderation-panel:empty {
+  display: none;
+}
+
+.moderation-panel > .muted {
+  margin-top: -8px;
+}
+
+.moderation-report {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.moderation-report-heading,
+.moderation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.moderation-report-heading {
+  justify-content: space-between;
+}
+
+.moderation-report > p {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.moderation-reason {
+  color: var(--text) !important;
+}
+
+.moderation-actions select,
+.moderation-actions input[type="text"] {
+  min-width: 150px;
+  max-width: 100%;
+  padding: 7px 10px;
+  color: var(--text);
+  background: var(--night);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: inherit;
+}
+
+.moderation-actions input[type="text"] {
+  flex: 1;
+}
+
+.moderation-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 14px;
+}

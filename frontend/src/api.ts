@@ -216,3 +216,90 @@ export async function register(username: string, password: string): Promise<void
     throw new Error(`Could not create the account (${response.status}).`);
   }
 }
+
+
+export interface LevelReport {
+  id: number;
+  levelSlug: string;
+  levelName: string;
+  reporter: string;
+  reason: string;
+  status: "OPEN" | "UNDER_REVIEW" | "RESOLVED" | "REJECTED";
+  createdAt: string;
+  reviewedBy?: string | null;
+  reviewedAt?: string | null;
+  moderatorNote?: string | null;
+}
+
+export async function submitLevelReport(
+  levelSlug: string,
+  reason: string
+): Promise<void> {
+  const response = await fetch(`${API_BASE}/api/reports`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...authHeaders(),
+    },
+    body: JSON.stringify({ levelSlug, reason }),
+  });
+
+  if (!response.ok) {
+    throw new Error(
+      await errorMessage(
+        response,
+        response.status === 401
+          ? "Log in to report a level."
+          : `Could not submit report (${response.status}).`
+      )
+    );
+  }
+}
+
+export async function listLevelReports(): Promise<LevelReport[]> {
+  const response = await fetch(`${API_BASE}/api/reports`, {
+    headers: authHeaders(),
+  });
+
+  if (!response.ok) {
+    throw new Error(
+      await errorMessage(
+        response,
+        `Could not load reports (${response.status}).`
+      )
+    );
+  }
+
+  return (await response.json()) as LevelReport[];
+}
+
+export async function reviewLevelReport(
+  id: number,
+  status: "UNDER_REVIEW" | "RESOLVED" | "REJECTED",
+  moderatorNote: string,
+  unpublishLevel: boolean
+): Promise<LevelReport> {
+  const response = await fetch(`${API_BASE}/api/reports/${id}`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+      ...authHeaders(),
+    },
+    body: JSON.stringify({
+      status,
+      moderatorNote,
+      unpublishLevel,
+    }),
+  });
+
+  if (!response.ok) {
+    throw new Error(
+      await errorMessage(
+        response,
+        `Could not update report (${response.status}).`
+      )
+    );
+  }
+
+  return (await response.json()) as LevelReport;
+}
