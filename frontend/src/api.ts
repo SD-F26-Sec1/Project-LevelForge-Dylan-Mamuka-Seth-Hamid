@@ -1,6 +1,6 @@
 import ApiClient from "./ApiClient";
 import type { LevelData, LevelDocument } from "./level";
-import { normalizeAssets } from "./customAssets";
+import {assetUrl, normalizeAssets} from "./customAssets";
 import { createSlug } from "./levelLists";
 import { loadSession, saveSession, type Session } from "./sharing";
 
@@ -179,6 +179,14 @@ export async function uploadAsset(file: File): Promise<string> {
   }
 
   return ((await response.json()) as { uri: string }).uri;
+}
+
+export async function getBitmap(uri: string): Promise<ImageBitmap> {
+  const response = await fetch(assetUrl(API_BASE, uri));
+  if (!response.ok) {
+    throw new Error(`Asset request failed (${response.status})`);
+  }
+  return await createImageBitmap(await response.blob());
 }
 
 /** Logs in, remembers the session and returns it. */

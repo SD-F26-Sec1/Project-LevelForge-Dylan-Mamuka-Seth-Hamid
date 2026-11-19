@@ -56,7 +56,7 @@ export function editorView(root: HTMLElement, ctx: ViewContext, slug: string | n
   async function openLevel(levelSlug: string): Promise<string> {
     const document_ = await getLevel(levelSlug);
     const level = parseLevelData(document_.data);
-    const { art } = await loadLevelArt(level.assets, API_BASE, level.tileSize);
+    const { art } = await loadLevelArt(level.assets, level.tileSize);
     if (!disposed) {
       scene.loadLevel(level, art);
       rememberSlug(levelSlug);
@@ -104,7 +104,7 @@ export function editorView(root: HTMLElement, ctx: ViewContext, slug: string | n
         },
         async uploadArt(slot, file) {
           const uri = await uploadAsset(file);
-          const { art } = await loadLevelArt({ [slot]: uri }, API_BASE, scene.getLevel().tileSize);
+          const { art } = await loadLevelArt({ [slot]: uri }, scene.getLevel().tileSize);
           const canvas = art[slot];
           if (!canvas) throw new Error("The image uploaded but could not be shown. Try a different file.");
           scene.setCustomArt(slot, uri, canvas);
