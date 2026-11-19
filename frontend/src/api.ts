@@ -1,0 +1,218 @@
+import ApiClient from "./ApiClient";
+import type { LevelData, LevelDocument } from "./level";
+import { normalizeAssets } from "./customAssets";
+import { createSlug } from "./levelLists";
+import { loadSession, saveSession, type Session } from "./sharing";
+
+/** Every call the frontend makes to the Spring Boot API. */
+
+export const API_BASE: string =
+  (import.meta.env.VITE_API_BASE as string | undefined) ?? "http://localhost:8080";
+
+export const SAMPLE_LEVEL_SLUG = "sample-hazards";
+
+/** Authorization header for the saved login, if there is one. */
+export function authHeaders(): Record<string, string> {
+  const session = loadSession();
+  return session ? { Authorization: `Bearer ${session.token}` } : {};
+}
+
+/** The server's error message (for example "Place a goal before publishing."), or a fallback. */
+export async function errorMessage(response: Response, fallback: string): Promise<string> {
+  try {
+    const body = (await response.json()) as { message?: unknown };
+    if (typeof body.message === "string" && body.message.trim()) {
+      return body.message;
+    }
+  } catch {
+    // Not JSON; use the fallback.
+  }
+  return fallback;
+}
+
+/** Parses a level's JSON, checks its shape and drops custom art entries that aren't valid. */
+export function parseLevelData(data: string): LevelData {
+  let level: LevelData;
+  try {
+    level = JSON.parse(data) as LevelData;
+  } catch {
+    throw new Error("The saved level contains invalid JSON data.");
+  }
+
+  if (
+    !level ||
+    typeof level !== "object" ||
+    typeof level.tileSize !== "number" ||
+    !Array.isArray(level.rows) ||
+    !level.spawn ||
+    typeof level.spawn.x !== "number" ||
+    typeof level.spawn.y !== "number"
+  ) {
+    throw new Error("The saved level has an invalid format.");
+  }
+
+  const assets = normalizeAssets(level.assets);
+  if (assets) level.assets = assets;
+  else delete level.assets;
+  return level;
+}
+
+export async function getLevel(slug: string): Promise<LevelDocument> {
+  const response = await fetch(`${API_BASE}/api/levels/${encodeURIComponent(slug)}`);
+  if (response.status === 404) {
+    throw new Error("That level does not exist. It may have been deleted.");
+  }
+  if (!response.ok) {
+    throw new Error(`Could not load the level (${response.status}).`);
+  }
+  return (await response.json()) as LevelDocument;
+}
+
+export async function listLevels(): Promise<LevelDocument[]> {
+  const response = await fetch(`${API_BASE}/api/levels`);
+  if (!response.ok) {
+    throw new Error(`Could not load levels (${response.status}).`);
+  }
+  return (await response.json()) as LevelDocument[];
+}
+
+export async function listPublishedLevels(): Promise<LevelDocument[]> {
+  const response = await fetch(`${API_BASE}/api/levels?published=true`);
+  if (!response.ok) {
+    throw new Error(`Could not load published levels (${response.status}).`);
+  }
+  return (await response.json()) as LevelDocument[];
+}
+
+/** Level name search on the server (first 20 matches). */
+export async function searchLevels(query: string): Promise<LevelDocument[]> {
+  const response = await fetch(`${API_BASE}/api/levels?query=${encodeURIComponent(query)}`);
+  if (!response.ok) {
+    throw new Error(`Search failed (${response.status}).`);
+  }
+  return (await response.json()) as LevelDocument[];
+}
+
+/**
+ * Saves a level under a name and returns its slug. `confirmOverwrite` is asked
+ * when a level with the same name already exists.
+ */
+export async function saveLevel(
+  level: LevelData,
+  name: string,
+  confirmOverwrite: (name: string) => boolean,
+): Promise<string> {
+  const slug = createSlug(name);
+  if (!slug) {
+    throw new Error("This name cannot be used. Try using letters or numbers.");
+  }
+
+  const existing = await listLevels();
+  if (existing.some((saved) => saved.slug === slug) && !confirmOverwrite(name)) {
+    throw new Error("Save cancelled.");
+  }
+
+  const document_: LevelDocument = {
+    slug,
+    name: name.trim(),
+    data: JSON.stringify(level),
+    ratings: "[]",
+  };
+
+  const response = await fetch(`${API_BASE}/api/levels`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...authHeaders() },
+    body: JSON.stringify(document_),
+  });
+
+  if (!response.ok) {
+    throw new Error(await errorMessage(response, `Could not save level (${response.status}).`));
+  }
+  return slug;
+}
+
+export async function publishLevel(slug: string): Promise<void> {
+  const response = await fetch(`${API_BASE}/api/levels/${encodeURIComponent(slug)}/publish`, {
+    method: "POST",
+    headers: authHeaders(),
+  });
+
+  if (!response.ok) {
+    const fallback =
+      response.status === 401 || response.status === 403
+        ? "You can only publish your own levels. Try logging in again."
+        : `Could not publish level (${response.status}).`;
+    throw new Error(await errorMessage(response, fallback));
+  }
+}
+
+/** Counts one play. Failures are ignored; a missed count never stops anyone playing. */
+export async function recordPlay(slug: string): Promise<void> {
+  try {
+    await fetch(`${API_BASE}/api/levels/${encodeURIComponent(slug)}/play`, { method: "POST" });
+  } catch {
+    // Ignore.
+  }
+}
+
+/** Uploads a custom art image and returns its URI. */
+export async function uploadAsset(file: File): Promise<string> {
+  if (!loadSession()) {
+    throw new Error("Log in to upload custom art.");
+  }
+
+  const form = new FormData();
+  form.append("file", file);
+
+  const response = await fetch(`${API_BASE}/api/assets`, {
+    method: "POST",
+    headers: authHeaders(),
+    body: form,
+  });
+
+  if (!response.ok) {
+    const fallback =
+      response.status === 401 || response.status === 403
+        ? "Your login may have expired. Log in again to upload."
+        : `Could not upload image (${response.status}).`;
+    throw new Error(await errorMessage(response, fallback));
+  }
+
+  return ((await response.json()) as { uri: string }).uri;
+}
+
+/** Logs in, remembers the session and returns it. */
+export async function logIn(username: string, password: string): Promise<Session> {
+  const client = new ApiClient(API_BASE);
+  let ok: boolean;
+  try {
+    ok = await client.login(username, password);
+  } catch {
+    throw new Error("Could not reach the server. Check that the backend is running.");
+  }
+  if (!ok) {
+    throw new Error("That username and password don't match an account.");
+  }
+  const session = { username, token: client.token };
+  saveSession(session);
+  return session;
+}
+
+export async function register(username: string, password: string): Promise<void> {
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE}/api/auth/register`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username, password }),
+    });
+  } catch {
+    throw new Error("Could not reach the server. Check that the backend is running.");
+  }
+  if (response.status === 409) {
+    throw new Error("That username is taken. Try another one.");
+  }
+  if (!response.ok) {
+    throw new Error(`Could not create the account (${response.status}).`);
+  }
+}

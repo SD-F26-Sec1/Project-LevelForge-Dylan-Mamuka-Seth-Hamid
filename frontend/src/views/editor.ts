@@ -1,0 +1,122 @@
+import { EditorScene } from "../EditorScene";
+import { API_BASE, getLevel, listLevels, parseLevelData, publishLevel, saveLevel, uploadAsset } from "../api";
+import { loadLevelArt } from "../assetLoader";
+import { assetUrl } from "../customAssets";
+import { mountEditorToolbar } from "../editorToolbar";
+import { createGame } from "../game";
+import { editHash } from "../router";
+import { loadSession, shareUrl } from "../sharing";
+import { el } from "../ui/dom";
+import type { Cleanup, ViewContext } from "./types";
+
+/** The level editor on its own page. #editor/slug opens a saved level. */
+export function editorView(root: HTMLElement, ctx: ViewContext, slug: string | null): Cleanup {
+  let disposed = false;
+
+  const status = el("p", { class: "editor-status", role: "status", text: slug ? "Loading level..." : "New level" });
+  const toolbar = el("div", { id: "editor-toolbar", hidden: true });
+  const frame = el("div", { class: "game-frame editor-frame" });
+  const scroll = el("input", {
+    id: "editor-scroll",
+    type: "range",
+    min: "0",
+    max: "0",
+    value: "0",
+    hidden: true,
+    "aria-label": "Scroll through level",
+  });
+
+  root.append(
+    el(
+      "div",
+      { class: "page-wide" },
+      el(
+        "header",
+        { class: "page-head editor-head" },
+        el("div", { class: "editor-title" }, el("h1", { text: "Level editor" }), status),
+        !ctx.session &&
+          el("p", { class: "editor-login-hint" }, el("a", { href: "#login", text: "Log in" }), " to save, publish and upload art."),
+      ),
+      toolbar,
+      frame,
+      scroll,
+      el("p", {
+        class: "editor-help",
+        text: "Click or drag to paint, right-click to erase. Keys 1 to 6 switch tools and Ctrl/Cmd+Z undoes. Scroll with the mouse wheel, arrow keys, middle-click drag or the bar under the level. Painting near the right edge makes the level longer.",
+      }),
+    ),
+  );
+
+  const scene = new EditorScene();
+  const game = createGame(frame, scene);
+
+  /** Keeps the address bar on the level being edited, so a refresh reopens it. */
+  const rememberSlug = (saved: string) => history.replaceState(null, "", editHash(saved));
+
+  async function openLevel(levelSlug: string): Promise<string> {
+    const document_ = await getLevel(levelSlug);
+    const level = parseLevelData(document_.data);
+    const { art } = await loadLevelArt(level.assets, API_BASE, level.tileSize);
+    if (!disposed) {
+      scene.loadLevel(level, art);
+      rememberSlug(levelSlug);
+      status.textContent = `Editing "${document_.name}"`;
+    }
+    return document_.name;
+  }
+
+  void scene.ready.then(async () => {
+    let initialName = "";
+    if (slug) {
+      try {
+        initialName = await openLevel(slug);
+      } catch (error) {
+        status.textContent = error instanceof Error ? error.message : "Could not load the level.";
+      }
+    }
+    if (disposed) return;
+
+    mountEditorToolbar(
+      toolbar,
+      scene,
+      {
+        listLevels,
+        async saveLevel(name) {
+          const saved = await saveLevel(scene.getLevel(), name, (existing) =>
+            window.confirm(`A level named "${existing}" already exists. Do you want to overwrite it?`),
+          );
+          rememberSlug(saved);
+          status.textContent = `Editing "${name}"`;
+          return saved;
+        },
+        async loadLevel(levelSlug) {
+          await openLevel(levelSlug);
+        },
+        async publishLevel(name) {
+          if (!loadSession()) throw new Error("Log in to publish levels.");
+          if (!scene.getStats().hasGoal) throw new Error("Place a goal before publishing.");
+          const saved = await saveLevel(scene.getLevel(), name, (existing) =>
+            window.confirm(`A level named "${existing}" already exists. Do you want to overwrite it?`),
+          );
+          await publishLevel(saved);
+          rememberSlug(saved);
+          return shareUrl(window.location.href, saved);
+        },
+        async uploadArt(slot, file) {
+          const uri = await uploadAsset(file);
+          const { art } = await loadLevelArt({ [slot]: uri }, API_BASE, scene.getLevel().tileSize);
+          const canvas = art[slot];
+          if (!canvas) throw new Error("The image uploaded but could not be shown. Try a different file.");
+          scene.setCustomArt(slot, uri, canvas);
+        },
+        assetUrl: (uri) => assetUrl(API_BASE, uri),
+      },
+      { initialName },
+    );
+  });
+
+  return () => {
+    disposed = true;
+    game.destroy(true);
+  };
+}

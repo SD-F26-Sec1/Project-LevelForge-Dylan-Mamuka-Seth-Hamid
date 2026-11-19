@@ -58,6 +58,12 @@ public class LevelController {
         return levels.publish(slug, currentUsername());
     }
 
+    /** Count one play. The frontend calls this once each time a level is opened in Play. */
+    @PostMapping("/{slug}/play")
+    public java.util.Map<String, Integer> play(@PathVariable String slug) {
+        return java.util.Map.of("plays", levels.recordPlay(slug));
+    }
+
     /** Take a level back out of the gallery. */
     @PostMapping("/{slug}/unpublish")
     public LevelDocument unpublish(@PathVariable String slug) {

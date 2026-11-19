@@ -83,6 +83,14 @@ public class LevelService {
         return levels.save(created);
     }
 
+    /** Counts one play of a level. Returns the new play count. */
+    public int recordPlay(String slug) {
+        if (levels.incrementPlays(slug) == 0) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Level not found.");
+        }
+        return levels.findById(slug).map(LevelDocument::getPlays).orElse(0);
+    }
+
     /** Makes a level public. The first logged in user to publish an unowned level becomes its author. */
     public LevelDocument publish(String slug, String username) {
         LevelDocument level = requireOwned(slug, username);
