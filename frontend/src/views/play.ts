@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import { PlayScene } from "../PlayScene";
-import { API_BASE, SAMPLE_LEVEL_SLUG, getLevel, parseLevelData, recordPlay } from "../api";
+import { SAMPLE_LEVEL_SLUG, getLevel, parseLevelData, recordPlay } from "../api";
 import { loadLevelArt } from "../assetLoader";
 import { createGame } from "../game";
 import { FALLBACK_LEVEL, type LevelData, type LevelDocument } from "../level";
@@ -76,7 +76,7 @@ export function playView(root: HTMLElement, ctx: ViewContext, slug: string | nul
 
   load()
     .then(async ({ level, document_ }) => {
-      const { art, failed } = await loadLevelArt(level.assets, API_BASE, level.tileSize);
+      const { art, failed } = await loadLevelArt(level.assets, level.tileSize);
       if (disposed) return;
 
       title.textContent = document_?.name ?? "Sample level";
