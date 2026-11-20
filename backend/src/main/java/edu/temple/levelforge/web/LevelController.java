@@ -1,13 +1,11 @@
 package edu.temple.levelforge.web;
 
 import edu.temple.levelforge.model.LevelDocument;
+import edu.temple.levelforge.service.AuthenticationService;
 import edu.temple.levelforge.service.LevelService;
 import java.util.List;
 
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.authentication.AnonymousAuthenticationToken;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
 /**
@@ -19,9 +17,11 @@ import org.springframework.web.bind.annotation.*;
 public class LevelController {
 
     private final LevelService levels;
+    private final AuthenticationService authenticationService;
 
-    public LevelController(LevelService levels) {
+    public LevelController(LevelService levels, AuthenticationService authenticationService) {
         this.levels = levels;
+        this.authenticationService = authenticationService;
     }
 
     /** List stored levels. {@code ?published=true} returns only public levels, newest first. */
@@ -49,13 +49,13 @@ public class LevelController {
     /** Create or overwrite a level. */
     @PostMapping
     public LevelDocument save(@RequestBody LevelDocument level) {
-        return levels.save(level, currentUsername());
+        return levels.save(level, authenticationService.getUsername());
     }
 
     /** Make a level public so it shows in the gallery and its share link works. */
     @PostMapping("/{slug}/publish")
     public LevelDocument publish(@PathVariable String slug) {
-        return levels.publish(slug, currentUsername());
+        return levels.publish(slug, authenticationService.getUsername());
     }
 
     /** Count one play. The frontend calls this once each time a level is opened in Play. */
@@ -67,16 +67,6 @@ public class LevelController {
     /** Take a level back out of the gallery. */
     @PostMapping("/{slug}/unpublish")
     public LevelDocument unpublish(@PathVariable String slug) {
-        return levels.unpublish(slug, currentUsername());
-    }
-
-    private static String currentUsername() {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-
-        if (auth == null || !auth.isAuthenticated() || auth instanceof AnonymousAuthenticationToken) {
-            return null;
-        }
-
-        return auth.getName();
+        return levels.unpublish(slug, authenticationService.getUsername());
     }
 }

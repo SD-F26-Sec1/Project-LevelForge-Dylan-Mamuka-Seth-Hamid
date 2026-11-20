@@ -4,13 +4,12 @@ import edu.temple.levelforge.dto.AssetInfo;
 import edu.temple.levelforge.service.AssetService;
 import java.io.IOException;
 import java.util.concurrent.TimeUnit;
+
+import edu.temple.levelforge.service.AuthenticationService;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.authentication.AnonymousAuthenticationToken;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -23,16 +22,18 @@ import org.springframework.web.multipart.MultipartFile;
 public class AssetController {
 
     private final AssetService assets;
+    private final AuthenticationService authenticationService;
 
-    public AssetController(AssetService assets) {
+    public AssetController(AssetService assets, AuthenticationService authenticationService) {
         this.assets = assets;
+        this.authenticationService = authenticationService;
     }
 
     /** Upload one image as multipart form data in a field named "file". */
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
     public AssetInfo upload(@RequestParam("file") MultipartFile file) throws IOException {
-        return AssetInfo.of(assets.store(file.getBytes(), currentUsername()));
+        return AssetInfo.of(assets.store(file.getBytes(), authenticationService.getUsername()));
     }
 
     /** The image itself. Assets never change after upload, so browsers can cache them for good. */
@@ -45,15 +46,5 @@ public class AssetController {
                         .header("X-Content-Type-Options", "nosniff")
                         .body(asset.getBytes()))
                 .orElseGet(() -> ResponseEntity.notFound().build());
-    }
-
-    private static String currentUsername() {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-
-        if (auth == null || !auth.isAuthenticated() || auth instanceof AnonymousAuthenticationToken) {
-            return null;
-        }
-
-        return auth.getName();
     }
 }
