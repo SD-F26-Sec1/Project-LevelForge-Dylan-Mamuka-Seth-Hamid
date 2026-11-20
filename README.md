@@ -31,15 +31,18 @@ The current release includes:
 - Saving and loading custom levels through the backend.
 - User registration and login, with hashed passwords and JWT authentication.
 - Publishing a level and getting a share link that opens it straight into play mode.
-- A public gallery that lists every published level, newest first.
-- Searching levels by name.
+- A redesigned site with About, Home, Browse, Play and Editor pages, plus separate Log in and Sign up pages (#27). All styles live in `frontend/src/style.css` (#26).
+- A Browse page that combines the public gallery and search: search by level or creator, and sort by most played or newest (#31). Each level counts its plays.
+- Game controller support for Xbox, PlayStation and Switch Pro controllers (#20).
+- Custom art uploads: creators can replace the ground, spikes, checkpoint, goal and player art with their own images (#12).
+- Reporting levels with a reason, and a moderation queue where moderators can review reports, add a note, and unpublish a level (#11).
 - A Java and Spring Boot backend with a REST API, PostgreSQL storage through Spring Data JPA, and server-side checks before a level can be published.
 - Frontend, backend, and database deployed on Render.
 
 Still in progress (see the project board):
 
-- Playtesting a level straight from the editor (#5).
-- Rating levels (#10). Search works; ratings are not stored yet.
+- Playtesting a level straight from the editor, with a beat-before-publish rule (#5).
+- Rating levels (#10). Levels have a `ratings` field, but there is no way to rate a level yet.
 
 ### Backend API Endpoints
 
@@ -52,8 +55,13 @@ Still in progress (see the project board):
 | POST | `/api/levels` | Creates or updates a level |
 | POST | `/api/levels/{slug}/publish` | Publishes a level (login required) |
 | POST | `/api/levels/{slug}/unpublish` | Removes a level from the gallery (login required, author only) |
+| POST | `/api/levels/{slug}/play` | Counts one play of a level and returns the new total |
 | POST | `/api/auth/register` | Creates an account |
 | POST | `/api/auth/login` | Logs in and returns a JWT |
+| GET | `/api/auth/whoAmI` | Returns the logged-in username |
+| POST | `/api/reports` | Reports a level with a reason (login required) |
+| GET | `/api/reports` | Lists reports (moderators only) |
+| PATCH | `/api/reports/{id}` | Reviews a report: sets its status, an optional note, and can unpublish the level (moderators only) |
 | POST | `/api/assets` | Uploads a custom art image as multipart field `file` (login required; PNG, JPEG, GIF or WebP, up to 256 KB, 50 per user) and returns its `uri` |
 | GET | `/api/assets/{id}` | Gets an uploaded image |
 
@@ -82,12 +90,20 @@ Tile symbols:
 
 - Playtesting from the editor, with a beat-before-publish rule (#5).
 - Rating levels (#10).
-- Reporting levels and moderation tools (#11).
-- Controller support (#20).
 
 See the [LevelForge Project Board](https://github.com/orgs/SD-F26-Sec1/projects/11) for current priorities.
 
 ## 📦 Releases
+
+### v0.4.0: Sprint 3, New UI, Controllers, Custom Art, and Moderation
+
+- Redesigned site with About, Home, Browse, Play and Editor pages, and separate Log in and Sign up pages (#27).
+- All styles moved into one CSS file (#26).
+- Game controller support (#20).
+- Custom art uploads for levels (#12).
+- Gallery and search merged into one Browse page, with sorting by most played or newest (#31).
+- Reporting levels and a moderation queue (#11).
+- Refactors: all API calls now live in `api.ts` (#25), the Phaser scenes were reorganized (#28), and login logic moved into an `AuthenticationService` on the backend.
 
 ### v0.3.0: Sprint 2, Publishing, Sharing, Gallery, and Search
 
@@ -248,9 +264,10 @@ npm run dev
 
 Then open:
 
-- **http://localhost:5173** to play
+- **http://localhost:5173** for the start page (About when logged out, Home when logged in)
+- **http://localhost:5173/#play** to play the sample level
 - **http://localhost:5173/#editor** for the level editor
-- **http://localhost:5173/#gallery** for the public gallery
+- **http://localhost:5173/#browse** for published levels (old `#gallery` links still work)
 
 ## ☁️ Production Deployment on Render
 
@@ -288,6 +305,7 @@ Backend variables:
 - `DB_PASSWORD`
 - `LEVELFORGE_CORS_ALLOWED_ORIGIN`
 - `JWT_SECRET` (optional locally; set a strong secret in production)
+- `LEVELFORGE_MODERATORS` (comma-separated usernames that can see and review reports)
 
 Frontend variable:
 
@@ -314,16 +332,13 @@ The **Play** tab loads the sample level. A share link (`/#play/<slug>`) loads th
 
 ## Accounts
 
-The register and login forms are below the game.
-
-1. Enter a username and password in the **Register** form and submit it.
-2. Log in with the same details in the **Login** form.
+Use **Sign up** (`/#signup`) to create an account, then **Log in** (`/#login`). After logging in, the Home page shows your levels.
 
 The login is remembered in the browser until the token expires, so the editor can publish levels with it. You do not need an account to play, browse the gallery, or save a level.
 
 ## How to Use the Level Editor
 
-Open the **Level Editor** tab or go to `/#editor`.
+Open the **Editor** page or go to `/#editor`. A saved level opens at `/#editor/<slug>`.
 
 - **Left click or drag:** Paint with the selected tool. **Right click or drag:** Erase.
 - **Tools (keys 1 to 6):** Ground, Spikes, Erase, Spawn, Checkpoint, Goal.
@@ -343,13 +358,13 @@ Rules that keep every level playable: there is only one goal (placing it again m
 
 The level is saved, made public, and a **Share link** appears with **Copy link** and **Open** buttons. Anyone with the link can play the level, and it shows up in the public gallery. The server also checks the level before publishing (for example, it must have a goal), and only the level's author can change or unpublish a published level.
 
-## Public Gallery
+## Browsing and Searching Levels
 
-Open the **Public Gallery** tab or go to `/#gallery`. It lists every published level, newest first, with its name, creator, and publish date. Click **Play level** on a card to play it.
+Open the **Browse** page or go to `/#browse`. It lists every published level with its name, creator, and play count. Use the search box to find levels by name or creator, and switch between **Most played** and **Newest**. Click a level card to play it.
 
-## Searching Levels
+### Reporting a Level
 
-Use the search box below the game to find levels by name. Matching levels are listed with their name, author, and publish date. Playing a level straight from the search results and showing ratings are still being worked on (#10).
+Logged-in players can report a published level and give a reason. Moderators (the usernames in `LEVELFORGE_MODERATORS`) see a **Moderation queue** on the Browse page, where they can mark a report as under review, resolved or rejected, add a note, and unpublish the level.
 
 ## Level Format Example
 
@@ -405,38 +420,50 @@ backend/
     LevelForgeApplication.java
     bootstrap/   SampleLevelLoader.java
     config/      CorsConfig.java, SecurityConfig.java, JwtAuthenticationFilter.java
-    dto/         UserBodyDto.java
-    model/       LevelDocument.java, User.java
-    repo/        LevelRepository.java, UserRepository.java
+    dto/         UserBodyDto.java, AssetInfo.java,
+                 CreateLevelReportRequest.java, ReviewLevelReportRequest.java
+    model/       LevelDocument.java, User.java, Asset.java, LevelReport.java
+    repo/        LevelRepository.java, UserRepository.java,
+                 AssetRepository.java, LevelReportRepository.java
     service/     LevelService.java, LevelValidator.java, JwtService.java,
-                 LevelForgeUserDetailsService.java
-    web/         LevelController.java, AuthController.java
+                 LevelForgeUserDetailsService.java, AuthenticationService.java,
+                 AssetService.java, LevelReportService.java
+    web/         LevelController.java, AuthController.java,
+                 AssetController.java, LevelReportController.java
   src/main/resources/
     application.properties
   src/test/java/edu/temple/levelforge/service/
-    LevelServiceTest.java, LevelValidatorTest.java
+    LevelServiceTest.java, LevelValidatorTest.java, AssetServiceTest.java
 
 frontend/
   .env.example
   index.html
   src/
-    main.ts            app entry, routing (#play, #editor, #gallery), save/publish
+    main.ts            app entry, page switching
+    router.ts          URL hash routes (#about, #home, #browse, #play, #editor, #login, #signup)
+    api.ts             every call to the backend
+    ApiClient.ts       login token client
+    game.ts            Phaser game size and setup
     PlayScene.ts       game runtime
     EditorScene.ts     level editor
     editorModel.ts     editor state, undo/redo
     editorToolbar.ts   editor toolbar, save/load/publish, share link
+    controls.ts        keyboard and game controller input
+    assetLoader.ts     loads custom art for a level
+    customAssets.ts    custom art slots and checks
     entities.ts        checkpoints and goal
     playProgress.ts    respawn and finish tracking
     level.ts           level types and fallback level
+    levelLists.ts      sorting and filtering level lists
     textures.ts        generated graphics
-    ApiClient.ts       login client
-    authentication.ts  register and login forms
     sharing.ts         share links and saved login session
-    gallery.ts         public gallery
-    searchLevel.ts     level search
     publishGate.ts     beat-before-publish helper (not wired in yet, #5)
+    style.css          all site styles
+    ui/                shared page pieces (header, level cards, pixel text, tile art)
+    views/             pages: about, auth, browse, editor, home, play
   tests/
-    editorModel.test.ts, playProgress.test.ts, publishGate.test.ts, sharing.test.ts
+    controls.test.ts, customAssets.test.ts, editorModel.test.ts,
+    playProgress.test.ts, publishGate.test.ts, sharing.test.ts
 
 render.yaml
 docker-compose.yml
