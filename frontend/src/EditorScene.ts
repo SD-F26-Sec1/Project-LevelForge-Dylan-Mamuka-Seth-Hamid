@@ -146,6 +146,11 @@ export class EditorScene extends Phaser.Scene {
     return this.editor.getLevel();
   }
 
+  /** A snapshot of the custom art currently loaded in the editor (for playtesting). */
+  getArt(): LoadedArt {
+    return { ...this.art };
+  }
+
   /**
    * Replaces the level in the editor, for example one loaded from the API.
    * `art` is the level's custom art, already downloaded; leave it out to use

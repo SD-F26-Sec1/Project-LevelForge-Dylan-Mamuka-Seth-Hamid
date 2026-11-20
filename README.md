@@ -37,6 +37,8 @@ The current release includes:
 - Custom art uploads: creators can replace the ground, spikes, checkpoint, goal and player art with their own images (#12).
 - Reporting levels with a reason, and a moderation queue where moderators can review reports, add a note, and unpublish a level (#11).
 - A Java and Spring Boot backend with a REST API, PostgreSQL storage through Spring Data JPA, and server-side checks before a level can be published.
+- Playtesting a level directly in the editor with an isolated snapshot (#5).
+- Beat-before-publish verification: publishing unlocks only after the creator beats their own level.
 - Frontend, backend, and database deployed on Render.
 
 Still in progress (see the project board):
@@ -88,7 +90,6 @@ Tile symbols:
 
 ## Planned Features
 
-- Playtesting from the editor, with a beat-before-publish rule (#5).
 - Rating levels (#10).
 
 See the [LevelForge Project Board](https://github.com/orgs/SD-F26-Sec1/projects/11) for current priorities.
@@ -346,14 +347,23 @@ Open the **Editor** page or go to `/#editor`. A saved level opens at `/#editor/<
 - **Scrolling:** Mouse wheel, arrow keys, middle-click drag, or the bar under the level.
 - **Level length:** Painting near the right edge adds 20 columns automatically, and the **− 10 / + 10** buttons change it by hand (20 to 1000 columns).
 - **Clear:** Reset to a blank level (can be undone).
+- **Playtest (▶ Playtest):** Test the level right away. A modal play session opens with a live copy of your level. Falling or touching spikes respawns you without modifying the editor.
 - **Save / Load:** Name the level and save it to the backend, or pick a saved level to load it back into the editor.
 
 Rules that keep every level playable: there is only one goal (placing it again moves it), the spawn, checkpoints, and goal never share a cell, and ground or spikes cannot be painted over them. The info line under the toolbar warns when a level has no goal.
 
+### Beat-Before-Publish Rule
+
+To prevent impossible or untested levels from flooding the gallery, LevelForge requires creators to beat their own level before publishing:
+1. Place a goal entity and configure your hazards/platforms.
+2. Click **▶ Playtest** to launch the playtest session.
+3. Reach the checkered goal flag. Upon completion, the level is verified and the **Publish** button unlocks.
+4. If you modify any tile or entity in the level after beating it, the Publish button automatically re-locks until the updated version is beaten again.
+
 ### Publishing and Sharing a Level
 
 1. Log in (see [Accounts](#accounts)).
-2. Make sure the level has a goal.
+2. Beat your level in a playtest (see [Beat-Before-Publish Rule](#beat-before-publish-rule)).
 3. Enter a level name and click **Publish**.
 
 The level is saved, made public, and a **Share link** appears with **Copy link** and **Open** buttons. Anyone with the link can play the level, and it shows up in the public gallery. The server also checks the level before publishing (for example, it must have a goal), and only the level's author can change or unpublish a published level.

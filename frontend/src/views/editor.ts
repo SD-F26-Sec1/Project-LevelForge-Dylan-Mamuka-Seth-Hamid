@@ -1,4 +1,5 @@
 import { EditorScene } from "../EditorScene";
+import { PlayScene } from "../PlayScene";
 import { API_BASE, getLevel, listLevels, parseLevelData, publishLevel, saveLevel, uploadAsset } from "../api";
 import { loadLevelArt } from "../assetLoader";
 import { assetUrl } from "../customAssets";
@@ -76,7 +77,7 @@ export function editorView(root: HTMLElement, ctx: ViewContext, slug: string | n
     }
     if (disposed) return;
 
-    mountEditorToolbar(
+    const toolbarControls = mountEditorToolbar(
       toolbar,
       scene,
       {
@@ -110,6 +111,42 @@ export function editorView(root: HTMLElement, ctx: ViewContext, slug: string | n
           scene.setCustomArt(slot, uri, canvas);
         },
         assetUrl: (uri) => assetUrl(API_BASE, uri),
+        playtestLevel() {
+          const levelSnapshot = scene.getLevel();
+          const artSnapshot = scene.getArt();
+
+          const overlay = document.createElement("dialog");
+          overlay.id = "playtest-overlay";
+          overlay.setAttribute("aria-label", "Playtest");
+
+          const closeButton = document.createElement("button");
+          closeButton.type = "button";
+          closeButton.id = "playtest-close";
+          closeButton.textContent = "✕ Close playtest";
+
+          const gameHost = document.createElement("div");
+          gameHost.id = "playtest-game";
+
+          overlay.append(closeButton, gameHost);
+          document.body.append(overlay);
+          overlay.showModal();
+
+          const playtestScene = new PlayScene(levelSnapshot, artSnapshot, () => {
+            toolbarControls.markPlaytestBeaten();
+          });
+          const playtestGame = createGame(gameHost, playtestScene);
+
+          let closed = false;
+          const closePlaytest = () => {
+            if (closed) return;
+            closed = true;
+            playtestGame.destroy(true);
+            overlay.remove();
+          };
+
+          closeButton.addEventListener("click", closePlaytest);
+          overlay.addEventListener("cancel", closePlaytest);
+        },
       },
       { initialName },
     );
