@@ -152,6 +152,31 @@ export class EditorScene extends Phaser.Scene {
   }
 
   /**
+   * Freezes editing while a playtest runs on top of the editor. The arrow
+   * keys, Ctrl/Cmd+Z and the tool keys reach every listener on the page, so
+   * without this a playtest would also scroll, undo or switch tools here.
+   * The editor keeps drawing, so it stays visible behind the playtest.
+   *
+   * The editor's keyboard also has to be switched off: it captures the arrow
+   * keys and Space (calls preventDefault on them), and Phaser ignores key
+   * events that were already prevented, so the playtest game never saw them
+   * and the player could not move or jump.
+   */
+  pauseEditing(): void {
+    this.scene.pause();
+    const keyboard = this.game.input.keyboard;
+    if (keyboard) keyboard.enabled = false;
+  }
+
+  /** Undoes pauseEditing(). Keys released during the playtest are reset so none stay held. */
+  resumeEditing(): void {
+    const keyboard = this.game.input.keyboard;
+    if (keyboard) keyboard.enabled = true;
+    this.input.keyboard?.resetKeys();
+    this.scene.resume();
+  }
+
+  /**
    * Replaces the level in the editor, for example one loaded from the API.
    * `art` is the level's custom art, already downloaded; leave it out to use
    * the built-in art.
@@ -307,6 +332,9 @@ export class EditorScene extends Phaser.Scene {
   }
 
   private handleShortcut(event: KeyboardEvent): void {
+    // Paused during a playtest (see pauseEditing).
+    if (!this.sys.isActive()) return;
+
     const target = event.target as HTMLElement | null;
     if (target && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))) {
       return;

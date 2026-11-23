@@ -1,6 +1,7 @@
 package edu.temple.levelforge.config;
 
 import edu.temple.levelforge.service.JwtService;
+import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -9,6 +10,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -33,19 +35,28 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         if (authHeader != null && authHeader.startsWith("Bearer ")) {
             String jwtToken = authHeader.substring(7);
-            String username = jwtService.extractUsernameFromToken(jwtToken);
 
-            if (username != null) {
-                UserDetails userDetails = userDetailsService.loadUserByUsername(username);
+            // An expired, tampered or old token (for example after JWT_SECRET changes), or one
+            // for a user that no longer exists, used to throw here and turn every request into a
+            // 500 error. Treat it as "not logged in" instead: public endpoints keep working and
+            // protected ones answer 401/403 as usual.
+            try {
+                String username = jwtService.extractUsernameFromToken(jwtToken);
 
-                if (jwtService.isTokenValid(jwtToken, userDetails)) {
-                    UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
-                            userDetails, null, userDetails.getAuthorities()
-                    );
+                if (username != null) {
+                    UserDetails userDetails = userDetailsService.loadUserByUsername(username);
 
-                    authentication.setDetails(authentication.getDetails());
-                    SecurityContextHolder.getContext().setAuthentication(authentication);
+                    if (jwtService.isTokenValid(jwtToken, userDetails)) {
+                        UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
+                                userDetails, null, userDetails.getAuthorities()
+                        );
+
+                        authentication.setDetails(authentication.getDetails());
+                        SecurityContextHolder.getContext().setAuthentication(authentication);
+                    }
                 }
+            } catch (JwtException | IllegalArgumentException | UsernameNotFoundException invalidToken) {
+                SecurityContextHolder.clearContext();
             }
         }
 

@@ -5,6 +5,7 @@ import { loadLevelArt } from "../assetLoader";
 import { assetUrl } from "../customAssets";
 import { mountEditorToolbar } from "../editorToolbar";
 import { createGame } from "../game";
+import { editableLevels } from "../levelLists";
 import { editHash } from "../router";
 import { loadSession, shareUrl } from "../sharing";
 import { el } from "../ui/dom";
@@ -36,7 +37,7 @@ export function editorView(root: HTMLElement, ctx: ViewContext, slug: string | n
         { class: "page-head editor-head" },
         el("div", { class: "editor-title" }, el("h1", { text: "Level editor" }), status),
         !ctx.session &&
-          el("p", { class: "editor-login-hint" }, el("a", { href: "#login", text: "Log in" }), " to save, publish and upload art."),
+          el("p", { class: "editor-login-hint" }, el("a", { href: "#login", text: "Log in" }), " to publish, upload art and keep your levels in your account."),
       ),
       toolbar,
       frame,
@@ -81,7 +82,7 @@ export function editorView(root: HTMLElement, ctx: ViewContext, slug: string | n
       toolbar,
       scene,
       {
-        listLevels,
+        listLevels: async () => editableLevels(await listLevels(), loadSession()?.username ?? null),
         async saveLevel(name) {
           const saved = await saveLevel(scene.getLevel(), name, (existing) =>
             window.confirm(`A level named "${existing}" already exists. Do you want to overwrite it?`),
@@ -130,9 +131,11 @@ export function editorView(root: HTMLElement, ctx: ViewContext, slug: string | n
           overlay.append(closeButton, gameHost);
           document.body.append(overlay);
           overlay.showModal();
+          scene.pauseEditing();
 
-          const playtestScene = new PlayScene(levelSnapshot, artSnapshot, () => {
-            toolbarControls.markPlaytestBeaten();
+          // Mark the copy that was actually played, not whatever the editor holds now.
+          const playtestScene = new PlayScene(levelSnapshot, artSnapshot, (beaten) => {
+            toolbarControls.markPlaytestBeaten(beaten);
           });
           const playtestGame = createGame(gameHost, playtestScene);
 
@@ -142,6 +145,7 @@ export function editorView(root: HTMLElement, ctx: ViewContext, slug: string | n
             closed = true;
             playtestGame.destroy(true);
             overlay.remove();
+            scene.resumeEditing();
           };
 
           closeButton.addEventListener("click", closePlaytest);

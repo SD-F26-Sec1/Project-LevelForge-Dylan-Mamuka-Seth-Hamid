@@ -29,6 +29,23 @@ export function levelsBy(levels: LevelDocument[], username: string): LevelDocume
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
 }
 
+/**
+ * The levels the editor's Load list offers: your own levels when logged in,
+ * or levels saved without an account when you're a guest. Other creators'
+ * levels are left out, since the server won't let you save over them.
+ */
+export function editableLevels(levels: LevelDocument[], username: string | null): LevelDocument[] {
+  if (username) return levelsBy(levels, username);
+  return levels
+    .filter((level) => !level.author)
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
+}
+
+/** True when `level` belongs to another creator, so saving under its name would be refused. */
+export function ownedBySomeoneElse(level: LevelDocument, username: string | null): boolean {
+  return Boolean(level.author) && level.author !== username;
+}
+
 export function creatorStats(
   levels: LevelDocument[],
   username: string,

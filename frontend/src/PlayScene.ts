@@ -45,7 +45,8 @@ export class PlayScene extends Phaser.Scene implements PlayContext {
     const tileSize = this.level.tileSize;
     const widthPx = this.level.rows[0].length * tileSize;
     this.levelHeightPx = this.level.rows.length * tileSize;
-    this.progress = new PlayProgress(this.level.spawn, this.time.now);
+    // The clock starts on the first frame (see PlayProgress), not here.
+    this.progress = new PlayProgress(this.level.spawn);
 
     createLevelTextures(this, tileSize);
     this.skin = createSkin(this, this.art);

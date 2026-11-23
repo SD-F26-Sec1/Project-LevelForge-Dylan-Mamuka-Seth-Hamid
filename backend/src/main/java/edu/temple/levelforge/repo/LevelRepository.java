@@ -12,7 +12,8 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.transaction.annotation.Transactional;
 
 public interface LevelRepository extends JpaRepository<LevelDocument, String> {
-    Page<LevelDocument> findByNameContainingIgnoreCase(String name, Pageable pageable);
+    /** Published levels whose name contains the text, ignoring case. Used by the search API. */
+    Page<LevelDocument> findByPublishedTrueAndNameContainingIgnoreCase(String name, Pageable pageable);
 
     /** Every published level, newest first. Used by the public gallery. */
     List<LevelDocument> findByPublishedTrueOrderByPublishedAtDesc();

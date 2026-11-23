@@ -1,7 +1,7 @@
 import ApiClient from "./ApiClient";
 import type { LevelData, LevelDocument } from "./level";
 import {assetUrl, normalizeAssets} from "./customAssets";
-import { createSlug } from "./levelLists";
+import { createSlug, ownedBySomeoneElse } from "./levelLists";
 import { loadSession, saveSession, type Session } from "./sharing";
 
 /** Every call the frontend makes to the Spring Boot API. */
@@ -57,10 +57,13 @@ export function parseLevelData(data: string): LevelData {
   return level;
 }
 
+/** Sends the login too, because only its author can open a level that isn't published. */
 export async function getLevel(slug: string): Promise<LevelDocument> {
-  const response = await fetch(`${API_BASE}/api/levels/${encodeURIComponent(slug)}`);
+  const response = await fetch(`${API_BASE}/api/levels/${encodeURIComponent(slug)}`, {
+    headers: authHeaders(),
+  });
   if (response.status === 404) {
-    throw new Error("That level does not exist. It may have been deleted.");
+    throw new Error("That level does not exist or is no longer published.");
   }
   if (!response.ok) {
     throw new Error(`Could not load the level (${response.status}).`);
@@ -107,9 +110,14 @@ export async function saveLevel(
     throw new Error("This name cannot be used. Try using letters or numbers.");
   }
 
-  const existing = await listLevels();
-  if (existing.some((saved) => saved.slug === slug) && !confirmOverwrite(name)) {
-    throw new Error("Save cancelled.");
+  const existing = (await listLevels()).find((saved) => saved.slug === slug);
+  if (existing) {
+    if (ownedBySomeoneElse(existing, loadSession()?.username ?? null)) {
+      throw new Error(`Another creator already has a level called "${existing.name}". Pick a different name.`);
+    }
+    if (!confirmOverwrite(name)) {
+      throw new Error("Save cancelled.");
+    }
   }
 
   const document_: LevelDocument = {
@@ -221,7 +229,8 @@ export async function register(username: string, password: string): Promise<void
     throw new Error("That username is taken. Try another one.");
   }
   if (!response.ok) {
-    throw new Error(`Could not create the account (${response.status}).`);
+    // A 400 explains which sign-up rule was broken.
+    throw new Error(await errorMessage(response, `Could not create the account (${response.status}).`));
   }
 }
 

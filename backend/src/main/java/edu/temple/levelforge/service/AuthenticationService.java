@@ -8,6 +8,11 @@ import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.nio.charset.StandardCharsets;
+import java.util.regex.Pattern;
 
 @Service
 public class AuthenticationService {
@@ -29,7 +34,29 @@ public class AuthenticationService {
         this.jwtService = jwtService;
     }
 
+    /**
+     * Sign-up rules, matching frontend/src/accountRules.ts. Checked here too so
+     * the API can't be used to make blank or unusable accounts.
+     */
+    static final Pattern USERNAME_PATTERN = Pattern.compile("[A-Za-z0-9_-]{3,32}");
+    static final int MIN_PASSWORD_LENGTH = 6;
+    /** BCrypt only uses the first 72 bytes of a password. */
+    static final int MAX_PASSWORD_BYTES = 72;
+
     public void register(String username, String password) throws UserAlreadyExistsException {
+        if (username == null || !USERNAME_PATTERN.matcher(username).matches()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Usernames need 3 to 32 characters: letters, numbers, _ or -.");
+        }
+        if (password == null || password.length() < MIN_PASSWORD_LENGTH) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Passwords need at least " + MIN_PASSWORD_LENGTH + " characters.");
+        }
+        if (password.getBytes(StandardCharsets.UTF_8).length > MAX_PASSWORD_BYTES) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "That password is too long. Use 72 characters or fewer.");
+        }
+
         if (users.findByUsername(username).isPresent()) {
             throw new UserAlreadyExistsException(username + " already exists");
         }
