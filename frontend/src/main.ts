@@ -1,5 +1,6 @@
 import { parseRoute, type Route } from "./router";
 import { clearSession, loadSession } from "./sharing";
+import { TUTORIAL_LEVEL, TUTORIAL_NAME, TUTORIAL_STEPS } from "./tutorialLevel";
 import { renderHeader } from "./ui/header";
 import { installTileCss } from "./ui/tileArt";
 import { aboutView } from "./views/about";
@@ -50,7 +51,8 @@ function render(): void {
 
   renderHeader(header, route, session, logOut);
   app.replaceChildren();
-  app.className = `view-${route.view}`;
+  // The tutorial is a play page, so it shares the play page's layout.
+  app.className = route.view === "tutorial" ? "view-play view-tutorial" : `view-${route.view}`;
   window.scrollTo(0, 0);
 
   const ctx: ViewContext = { session, navigate };
@@ -70,6 +72,10 @@ function render(): void {
     case "play":
       cleanup = playView(app, ctx, route.slug);
       document.title = "Play | LevelForge";
+      break;
+    case "tutorial":
+      cleanup = playView(app, ctx, null, { level: TUTORIAL_LEVEL, name: TUTORIAL_NAME, steps: TUTORIAL_STEPS });
+      document.title = "Tutorial | LevelForge";
       break;
     case "editor":
       cleanup = editorView(app, ctx, route.slug);

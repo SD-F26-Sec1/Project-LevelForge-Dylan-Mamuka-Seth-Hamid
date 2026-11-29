@@ -5,6 +5,7 @@ import { loadLevelArt } from "../assetLoader";
 import { createGame } from "../game";
 import { FALLBACK_LEVEL, type LevelData, type LevelDocument } from "../level";
 import { playsLabel } from "../levelLists";
+import { PLAYTEST_BEATEN } from "../publishGate";
 import { editHash } from "../router";
 import { shareUrl } from "../sharing";
 import { el } from "../ui/dom";
@@ -20,8 +21,20 @@ function legendItem(keys: string[], action: string): HTMLElement {
   return item;
 }
 
-/** One level, big, with its name, creator and controls. #play with no slug plays the sample level. */
-export function playView(root: HTMLElement, ctx: ViewContext, slug: string | null): Cleanup {
+/** A level that ships with the frontend instead of coming from the backend, like the tutorial. */
+export interface BuiltInLevel {
+  level: LevelData;
+  name: string;
+  /** Short how-to-play steps shown under the game. */
+  steps: string[];
+}
+
+/**
+ * One level, big, with its name, creator and controls. #play with no slug
+ * plays the sample level. Pass `builtIn` to play a level that ships with the
+ * site (the tutorial), which needs no backend.
+ */
+export function playView(root: HTMLElement, ctx: ViewContext, slug: string | null, builtIn?: BuiltInLevel): Cleanup {
   let disposed = false;
   let game: Phaser.Game | null = null;
 
@@ -57,11 +70,21 @@ export function playView(root: HTMLElement, ctx: ViewContext, slug: string | nul
       el("header", { class: "page-head" }, el("div", {}, title, byline), actions),
       frame,
       status,
+      builtIn &&
+        el(
+          "section",
+          { class: "tutorial-steps", "aria-labelledby": "tutorial-steps-heading" },
+          el("h2", { id: "tutorial-steps-heading", text: "How to play" }),
+          el("ol", {}, ...builtIn.steps.map((step) => el("li", { text: step }))),
+        ),
       legend,
     ),
   );
 
   async function load(): Promise<{ level: LevelData; document_: LevelDocument | null }> {
+    if (builtIn) {
+      return { level: builtIn.level, document_: null };
+    }
     if (slug) {
       const document_ = await getLevel(slug);
       return { level: parseLevelData(document_.data), document_ };
@@ -79,11 +102,12 @@ export function playView(root: HTMLElement, ctx: ViewContext, slug: string | nul
       const { art, failed } = await loadLevelArt(level.assets, level.tileSize);
       if (disposed) return;
 
-      title.textContent = document_?.name ?? "Sample level";
+      title.textContent = builtIn?.name ?? document_?.name ?? "Sample level";
       byline.replaceChildren();
       if (document_?.author) byline.append(`by ${document_.author}`);
       if (document_?.published) byline.append(el("span", { text: playsLabel((document_.plays ?? 0) + (slug ? 1 : 0)) }));
-      if (!document_) byline.append("Built-in level (the server could not be reached)");
+      if (builtIn) byline.append("Learn the basics in about a minute");
+      else if (!document_) byline.append("Built-in level (the server could not be reached)");
       if (failed.length > 0) status.textContent = "Some of this level's custom art could not be loaded, so the built-in art is shown instead.";
 
       if (slug) {
@@ -104,9 +128,27 @@ export function playView(root: HTMLElement, ctx: ViewContext, slug: string | nul
         }
         void recordPlay(slug);
       }
-      actions.append(el("a", { class: "button", href: "#browse", text: "More levels" }));
+      if (builtIn) {
+        actions.append(
+          el("a", { class: "button button-quiet", href: "#browse", text: "Browse levels" }),
+          el("a", { class: "button", href: "#editor", text: "Build your own level" }),
+        );
+      } else {
+        actions.append(el("a", { class: "button", href: "#browse", text: "More levels" }));
+      }
 
       game = createGame(frame, new PlayScene(level, art));
+      if (builtIn) {
+        game.events.on(PLAYTEST_BEATEN, () => {
+          status.replaceChildren(
+            "You beat the tutorial. Next, ",
+            el("a", { href: "#editor", text: "build your own level" }),
+            " or ",
+            el("a", { href: "#browse", text: "play one someone else made" }),
+            ".",
+          );
+        });
+      }
     })
     .catch((error: unknown) => {
       if (disposed) return;

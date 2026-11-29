@@ -31,7 +31,6 @@ Set under **Render Dashboard > levelforge-backend > Environment** once the fix P
 
 | Environment Variable | Recommended Production Value | Description |
 |---|---|---|
-| `JWT_SECRET` | `6Qir7aSzUGUr+BeGmqgYrDLHoh2GZxUqf5n04gT/tz4=` | Cryptographically secure 32-byte Base64 key (generated via secure RNG matching `openssl rand -base64 32`) |
 | `LEVELFORGE_MODERATORS` | `Dylan,Mamuka,Seth,Hamid` | Comma-separated list of team member usernames authorized to access the moderation queue |
 
 ---

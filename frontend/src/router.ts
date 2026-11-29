@@ -6,6 +6,7 @@
  *   #home              Home dashboard (login required)
  *   #browse            Published levels (#gallery still works for old links)
  *   #play, #play/slug  Play the sample level, or a specific level (share links)
+ *   #tutorial          The built-in tutorial level (the "Start here" link)
  *   #editor            Editor with a new level
  *   #editor/slug       Editor with a saved level
  *   #login, #signup    Log in or create an account
@@ -16,6 +17,7 @@ export type Route =
   | { view: "home" }
   | { view: "browse" }
   | { view: "play"; slug: string | null }
+  | { view: "tutorial" }
   | { view: "editor"; slug: string | null }
   | { view: "auth"; mode: "login" | "signup" };
 
@@ -43,6 +45,8 @@ export function parseRoute(hash: string): Route {
       return { view: "browse" };
     case "play":
       return { view: "play", slug };
+    case "tutorial":
+      return { view: "tutorial" };
     case "editor":
       return { view: "editor", slug };
     case "login":

@@ -6,6 +6,30 @@ Final project for CIS 3296 Software Design, Temple University, Fall 2026.
 
 **Team 4:** Dylan Lanza · Mamuka Kvezereli · Seth Hoong · Hamid Damala
 
+## ⚡ Quick Start for Graders
+
+Nothing to install. Everything below works on the live site in any desktop browser.
+
+**Live site: https://levelforge-frontend.onrender.com**
+
+> The site runs on Render's free tier, which sleeps when nobody has used it for a while. The first page load can take up to a minute. If Browse or Home says it could not load levels, wait 30 seconds and refresh.
+
+| Feature | How to try it |
+|---|---|
+| Tutorial | Click **Start here: play the tutorial** on the first page (or open [`/#tutorial`](https://levelforge-frontend.onrender.com/#tutorial)). Arrow keys move, Up or Space jumps, R restarts. |
+| Accounts | Click **Sign up**. Usernames are 3 to 32 letters, numbers, `_` or `-`. Passwords are 6 to 72 characters. You are logged in right after. |
+| Level editor | Click **Create**. A tips panel explains the tools the first time (open it again with **Tips**). Paint ground with the mouse, right-click to erase, keys 1 to 6 switch tools. Place a **Spawn** and a **Goal**. |
+| Playtest | Click **▶ Playtest** in the editor. The level opens in a popup. Esc closes it. |
+| Beat before publish | **Publish** stays locked until you reach the goal in a playtest. Change any tile and it locks again. |
+| Publish and share | Log in, type a level name and click **Publish**. Use **Copy link** and open the link in another browser or a private window to play the level without an account. |
+| Browse and search | Click **Browse**. Search by level name or creator, and sort by **Most played** or **Newest**. Click a card to play. |
+| Report a level | Log in, then click **Report** on a level card in Browse and give a reason. |
+| Moderation | Moderators are the usernames listed in the `LEVELFORGE_MODERATORS` setting on the Render backend. A moderator sees a **Moderation queue** at the bottom of Browse, where they can mark a report as under review, resolved or rejected, add a note, and unpublish the level. An unpublished level leaves Browse and its share link stops working. |
+| Custom art | In the editor, open **Custom art (optional)** and upload a PNG, JPEG, GIF or WebP image (up to 256 KB) for the ground, spikes, checkpoint, goal or player. Save or publish to keep it. |
+| Game controller | Plug in or pair an Xbox, PlayStation or Switch Pro controller and press any button once. Stick or d-pad moves, A (Cross) jumps, Start restarts. |
+
+To run LevelForge on your own computer instead, see [Installation](#installation) and [Run Instructions](#run-instructions-local-development).
+
 ## 🔗 Project Links
 
 | Resource | Link |
@@ -38,12 +62,14 @@ The current release includes:
 - Reporting levels with a reason, and a moderation queue where moderators can review reports, add a note, and unpublish a level (#11).
 - A Java and Spring Boot backend with a REST API, PostgreSQL storage through Spring Data JPA, and server-side checks before a level can be published.
 - Playtesting a level directly in the editor with an isolated snapshot (#5).
-- Beat-before-publish verification: publishing unlocks only after the creator beats their own level.
+- Beat-before-publish verification: publishing unlocks only after the creator beats their own level (#41).
+- A built-in tutorial level (`/#tutorial`), linked as **Start here** on the About and Home pages.
+- A "How to build and play" tips panel that opens the first time someone visits the editor, and a **Tips** button to open it again.
+- Level ownership: only a level's author can save over it, and someone else's unpublished level is hidden. Sign-up checks usernames and passwords on both the frontend and the backend.
 - Frontend, backend, and database deployed on Render.
 
 Still in progress (see the project board):
 
-- Playtesting a level straight from the editor, with a beat-before-publish rule (#5).
 - Rating levels (#10). Levels have a `ratings` field, but there is no way to rate a level yet.
 
 ### Backend API Endpoints
@@ -95,6 +121,15 @@ Tile symbols:
 See the [LevelForge Project Board](https://github.com/orgs/SD-F26-Sec1/projects/11) for current priorities.
 
 ## 📦 Releases
+
+### v0.5.0: Sprint 4, Beta Readiness, Tutorial and Editor Tips
+
+- Built-in tutorial level at `/#tutorial`, linked as **Start here** on the About and Home pages.
+- "How to build and play" tips panel the first time someone opens the editor, plus a **Tips** button.
+- Playtest fixes: keyboard controls work inside the playtest, the editor is paused while it is open, and Publish unlocks for the exact copy that was beaten (#43).
+- The run timer starts on the level's first frame instead of when the page loaded (#43).
+- Only a level's author can save over it, the editor's Load list shows only your own levels, and someone else's unpublished level answers 404 (#43).
+- Sign-up rules on the frontend and backend, and an expired or bad login token now counts as logged out instead of causing errors (#43).
 
 ### v0.4.0: Sprint 3, New UI, Controllers, Custom Art, and Moderation
 
@@ -329,7 +364,7 @@ These values must be configured in Render. Database passwords and other secrets 
 - **Blue flags:** Checkpoints. Touch one and it turns green; that's where you respawn now.
 - **Checkered flag:** The goal. Reaching it finishes the level and shows your time and deaths.
 
-The **Play** tab loads the sample level. A share link (`/#play/<slug>`) loads that level instead.
+New players can start with the tutorial level at `/#tutorial` (the **Start here** button on the About and Home pages). It is built into the frontend, so it loads even while the backend is waking up. `/#play` loads the sample level, and a share link (`/#play/<slug>`) loads that level instead.
 
 ## Accounts
 
@@ -340,6 +375,8 @@ The login is remembered in the browser until the token expires, so the editor ca
 ## How to Use the Level Editor
 
 Open the **Editor** page or go to `/#editor`. A saved level opens at `/#editor/<slug>`.
+
+The first time you open the editor in a browser, a **How to build and play** panel explains the tools, playtesting and publishing. Open it again any time with the **Tips** button next to the page title. The editor ignores keys and clicks while the panel is open.
 
 - **Left click or drag:** Paint with the selected tool. **Right click or drag:** Erase.
 - **Tools (keys 1 to 6):** Ground, Spikes, Erase, Spawn, Checkpoint, Goal.
@@ -450,7 +487,7 @@ frontend/
   index.html
   src/
     main.ts            app entry, page switching
-    router.ts          URL hash routes (#about, #home, #browse, #play, #editor, #login, #signup)
+    router.ts          URL hash routes (#about, #home, #browse, #play, #tutorial, #editor, #login, #signup)
     api.ts             every call to the backend
     ApiClient.ts       login token client
     game.ts            Phaser game size and setup
@@ -467,13 +504,16 @@ frontend/
     levelLists.ts      sorting and filtering level lists
     textures.ts        generated graphics
     sharing.ts         share links and saved login session
-    publishGate.ts     beat-before-publish helper (not wired in yet, #5)
+    publishGate.ts     beat-before-publish rule
+    tutorialLevel.ts   built-in tutorial level and its how-to-play steps
+    editorTips.ts      editor tips text and "seen once" flag
     style.css          all site styles
-    ui/                shared page pieces (header, level cards, pixel text, tile art)
+    ui/                shared page pieces (header, level cards, pixel text, tile art, editor tips dialog)
     views/             pages: about, auth, browse, editor, home, play
   tests/
-    controls.test.ts, customAssets.test.ts, editorModel.test.ts,
-    playProgress.test.ts, publishGate.test.ts, sharing.test.ts
+    controls.test.ts, customAssets.test.ts, editorModel.test.ts, editorTips.test.ts,
+    levelLists.test.ts, playProgress.test.ts, publishGate.test.ts, router.test.ts,
+    sharing.test.ts, tutorialLevel.test.ts
 
 render.yaml
 docker-compose.yml
