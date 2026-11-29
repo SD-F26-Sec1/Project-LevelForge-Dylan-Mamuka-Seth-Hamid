@@ -1,5 +1,6 @@
 import { listLevels } from "../api";
 import { byPopularity, creatorStats, levelsBy, newestFirst, playsLabel } from "../levelLists";
+import { TUTORIAL_HASH } from "../tutorialLevel";
 import { el } from "../ui/dom";
 import { levelGrid } from "../ui/levelCard";
 import type { Cleanup, ViewContext } from "./types";
@@ -24,6 +25,7 @@ export function homeView(root: HTMLElement, ctx: ViewContext): Cleanup {
     el(
       "div",
       { class: "page-actions" },
+      el("a", { class: "button button-quiet", href: TUTORIAL_HASH, text: "Start here: tutorial" }),
       el("a", { class: "button", href: "#editor", text: "New level" }),
       el("a", { class: "button button-quiet", href: "#browse", text: "Browse levels" }),
     ),

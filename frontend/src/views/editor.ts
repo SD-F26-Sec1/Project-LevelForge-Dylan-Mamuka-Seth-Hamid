@@ -3,17 +3,20 @@ import { PlayScene } from "../PlayScene";
 import { API_BASE, getLevel, listLevels, parseLevelData, publishLevel, saveLevel, uploadAsset } from "../api";
 import { loadLevelArt } from "../assetLoader";
 import { assetUrl } from "../customAssets";
+import { markEditorTipsSeen, shouldShowEditorTips } from "../editorTips";
 import { mountEditorToolbar } from "../editorToolbar";
 import { createGame } from "../game";
 import { editableLevels } from "../levelLists";
 import { editHash } from "../router";
 import { loadSession, shareUrl } from "../sharing";
 import { el } from "../ui/dom";
+import { openEditorTips } from "../ui/editorTipsDialog";
 import type { Cleanup, ViewContext } from "./types";
 
 /** The level editor on its own page. #editor/slug opens a saved level. */
 export function editorView(root: HTMLElement, ctx: ViewContext, slug: string | null): Cleanup {
   let disposed = false;
+  let closeTips: (() => void) | null = null;
 
   const status = el("p", { class: "editor-status", role: "status", text: slug ? "Loading level..." : "New level" });
   const toolbar = el("div", { id: "editor-toolbar", hidden: true });
@@ -27,6 +30,15 @@ export function editorView(root: HTMLElement, ctx: ViewContext, slug: string | n
     hidden: true,
     "aria-label": "Scroll through level",
   });
+  // Enabled once the editor has loaded, since the tips pause it while they are open.
+  const tipsButton = el("button", {
+    type: "button",
+    class: "button button-quiet button-small",
+    text: "Tips",
+    title: "How to build, play and share a level",
+    "aria-haspopup": "dialog",
+    disabled: true,
+  });
 
   root.append(
     el(
@@ -36,8 +48,13 @@ export function editorView(root: HTMLElement, ctx: ViewContext, slug: string | n
         "header",
         { class: "page-head editor-head" },
         el("div", { class: "editor-title" }, el("h1", { text: "Level editor" }), status),
-        !ctx.session &&
-          el("p", { class: "editor-login-hint" }, el("a", { href: "#login", text: "Log in" }), " to publish, upload art and keep your levels in your account."),
+        el(
+          "div",
+          { class: "editor-head-side" },
+          !ctx.session &&
+            el("p", { class: "editor-login-hint" }, el("a", { href: "#login", text: "Log in" }), " to publish, upload art and keep your levels in your account."),
+          tipsButton,
+        ),
       ),
       toolbar,
       frame,
@@ -51,6 +68,18 @@ export function editorView(root: HTMLElement, ctx: ViewContext, slug: string | n
 
   const scene = new EditorScene();
   const game = createGame(frame, scene);
+
+  /** Opens the tips panel. The editor ignores keys and clicks until it is closed. */
+  function showTips(): void {
+    if (closeTips || disposed) return;
+    scene.pauseEditing();
+    closeTips = openEditorTips(() => {
+      closeTips = null;
+      markEditorTipsSeen();
+      if (!disposed) scene.resumeEditing();
+    });
+  }
+  tipsButton.addEventListener("click", showTips);
 
   /** Keeps the address bar on the level being edited, so a refresh reopens it. */
   const rememberSlug = (saved: string) => history.replaceState(null, "", editHash(saved));
@@ -154,10 +183,15 @@ export function editorView(root: HTMLElement, ctx: ViewContext, slug: string | n
       },
       { initialName },
     );
+
+    tipsButton.disabled = false;
+    // First visit to the editor in this browser: explain how it works.
+    if (shouldShowEditorTips()) showTips();
   });
 
   return () => {
     disposed = true;
+    closeTips?.();
     game.destroy(true);
   };
 }

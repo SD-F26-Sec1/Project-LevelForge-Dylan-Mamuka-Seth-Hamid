@@ -1,3 +1,4 @@
+import { TUTORIAL_HASH } from "../tutorialLevel";
 import { el } from "../ui/dom";
 import { pixelWordmark } from "../ui/pixelText";
 import { playerImage } from "../ui/tileArt";
@@ -27,7 +28,7 @@ export function aboutView(root: HTMLElement, ctx: ViewContext): void {
         "div",
         { class: "hero-actions" },
         el("a", { class: "button button-large", href: ctx.session ? "#editor" : "#signup", text: ctx.session ? "Build a level" : "Create an account" }),
-        el("a", { class: "button button-large button-quiet", href: "#play", text: "Play the sample level" }),
+        el("a", { class: "button button-large button-quiet", href: TUTORIAL_HASH, text: "Start here: play the tutorial" }),
       ),
     ),
     el("div", { class: "ground-strip hero-ground" }, el("div", { class: "hero-player" }, player)),
