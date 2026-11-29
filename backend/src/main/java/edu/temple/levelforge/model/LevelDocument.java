@@ -55,6 +55,15 @@ public class LevelDocument {
     @Column(nullable = false, columnDefinition = "integer not null default 0")
     private int plays;
 
+    /** Number of successful runs that reached the goal. */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    @Column(nullable = false, columnDefinition = "integer not null default 0")
+    private int clears;
+
+    /** Fastest successful run in milliseconds, or null until the first clear. */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private Long bestTimeMs;
+
     protected LevelDocument() {
         // Required by JPA.
     }
@@ -127,5 +136,21 @@ public class LevelDocument {
 
     public void setPlays(int plays) {
         this.plays = plays;
+    }
+
+    public int getClears() {
+        return clears;
+    }
+
+    public void setClears(int clears) {
+        this.clears = clears;
+    }
+
+    public Long getBestTimeMs() {
+        return bestTimeMs;
+    }
+
+    public void setBestTimeMs(Long bestTimeMs) {
+        this.bestTimeMs = bestTimeMs;
     }
 }

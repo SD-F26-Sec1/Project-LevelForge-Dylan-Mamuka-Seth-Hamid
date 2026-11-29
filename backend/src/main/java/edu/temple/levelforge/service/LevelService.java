@@ -111,6 +111,31 @@ public class LevelService {
         return levels.findById(slug).map(LevelDocument::getPlays).orElse(0);
     }
 
+    /** Records one successful run and updates the best completion time. */
+    public LevelDocument recordClear(String slug, long timeMs) {
+        if (timeMs < 0 || timeMs > 86_400_000L) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Completion time is invalid.");
+        }
+        if (levels.recordClear(slug, timeMs) == 0) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Level not found.");
+        }
+        return levels.findById(slug).orElseThrow(
+                () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Level not found."));
+    }
+
+    /** Deletes a level only when the signed-in user is its creator. */
+    public void delete(String slug, String username) {
+        if (username == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Log in to delete your levels.");
+        }
+        LevelDocument level = levels.findById(slug).orElseThrow(
+                () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Level not found."));
+        if (!isAuthor(level, username)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the level's creator can delete it.");
+        }
+        levels.delete(level);
+    }
+
     /** Makes a level public. The first logged in user to publish an unowned level becomes its author. */
     public LevelDocument publish(String slug, String username) {
         LevelDocument level = requireOwned(slug, username);

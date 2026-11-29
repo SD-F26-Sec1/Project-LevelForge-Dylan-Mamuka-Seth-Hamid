@@ -3,7 +3,9 @@ package edu.temple.levelforge.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -44,6 +46,21 @@ class LevelServiceTest {
             level.setPlays(level.getPlays() + 1);
             return 1;
         });
+        when(repo.recordClear(any(), anyLong())).thenAnswer(call -> {
+            LevelDocument level = store.get(call.<String>getArgument(0));
+            if (level == null) return 0;
+            long timeMs = call.getArgument(1);
+            level.setClears(level.getClears() + 1);
+            if (level.getBestTimeMs() == null || timeMs < level.getBestTimeMs()) {
+                level.setBestTimeMs(timeMs);
+            }
+            return 1;
+        });
+        doAnswer(call -> {
+            LevelDocument level = call.getArgument(0);
+            store.remove(level.getSlug());
+            return null;
+        }).when(repo).delete(any(LevelDocument.class));
         when(repo.save(any())).thenAnswer(call -> {
             LevelDocument level = call.getArgument(0);
             store.put(level.getSlug(), level);
@@ -135,6 +152,44 @@ class LevelServiceTest {
     @Test
     void recordPlayOnMissingLevelIsNotFound() {
         assertStatus(() -> service.recordPlay("nope"), HttpStatus.NOT_FOUND);
+    }
+
+
+    @Test
+    void recordClearCountsSuccessfulRunsAndKeepsBestTime() {
+        service.save(new LevelDocument("castle", "Castle", PLAYABLE), "dylan");
+
+        service.recordClear("castle", 42000);
+        LevelDocument updated = service.recordClear("castle", 37000);
+
+        assertThat(updated.getClears()).isEqualTo(2);
+        assertThat(updated.getBestTimeMs()).isEqualTo(37000L);
+    }
+
+    @Test
+    void recordClearRejectsInvalidTimesAndMissingLevels() {
+        service.save(new LevelDocument("castle", "Castle", PLAYABLE), "dylan");
+        assertStatus(() -> service.recordClear("castle", -1), HttpStatus.BAD_REQUEST);
+        assertStatus(() -> service.recordClear("castle", 86_400_001), HttpStatus.BAD_REQUEST);
+        assertStatus(() -> service.recordClear("missing", 1000), HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void onlyTheCreatorCanDeleteALevel() {
+        service.save(new LevelDocument("castle", "Castle", PLAYABLE), "dylan");
+
+        assertStatus(() -> service.delete("castle", "seth"), HttpStatus.FORBIDDEN);
+        assertThat(service.find("castle")).isPresent();
+
+        service.delete("castle", "dylan");
+        assertThat(service.find("castle")).isEmpty();
+    }
+
+    @Test
+    void deletingRequiresLoginAndExistingLevel() {
+        service.save(new LevelDocument("castle", "Castle", PLAYABLE), "dylan");
+        assertStatus(() -> service.delete("castle", null), HttpStatus.UNAUTHORIZED);
+        assertStatus(() -> service.delete("missing", "dylan"), HttpStatus.NOT_FOUND);
     }
 
     @Test

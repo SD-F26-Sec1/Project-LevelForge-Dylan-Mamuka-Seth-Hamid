@@ -155,11 +155,46 @@ export async function publishLevel(slug: string): Promise<void> {
 }
 
 /** Counts one play. Failures are ignored; a missed count never stops anyone playing. */
-export async function recordPlay(slug: string): Promise<void> {
+export async function recordPlay(slug: string): Promise<{ plays: number } | null> {
   try {
-    await fetch(`${API_BASE}/api/levels/${encodeURIComponent(slug)}/play`, { method: "POST" });
+    const response = await fetch(`${API_BASE}/api/levels/${encodeURIComponent(slug)}/play`, { method: "POST" });
+    if (!response.ok) return null;
+    return (await response.json()) as { plays: number };
   } catch {
-    // Ignore.
+    return null;
+  }
+}
+
+/** Records a successful run; a failed stats request never interrupts gameplay. */
+export async function recordClear(
+  slug: string,
+  timeMs: number,
+): Promise<Pick<LevelDocument, "clears" | "bestTimeMs"> | null> {
+  try {
+    const response = await fetch(`${API_BASE}/api/levels/${encodeURIComponent(slug)}/clear`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ timeMs }),
+    });
+    if (!response.ok) return null;
+    const level = (await response.json()) as LevelDocument;
+    return { clears: level.clears, bestTimeMs: level.bestTimeMs };
+  } catch {
+    return null;
+  }
+}
+
+/** Permanently deletes one of the signed-in creator's own levels. */
+export async function deleteLevel(slug: string): Promise<void> {
+  const response = await fetch(`${API_BASE}/api/levels/${encodeURIComponent(slug)}`, {
+    method: "DELETE",
+    headers: authHeaders(),
+  });
+  if (!response.ok) {
+    const fallback = response.status === 401 || response.status === 403
+      ? "You can only delete your own levels. Log in again and try."
+      : `Could not delete level (${response.status}).`;
+    throw new Error(await errorMessage(response, fallback));
   }
 }
 

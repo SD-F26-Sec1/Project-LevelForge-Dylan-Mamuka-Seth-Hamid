@@ -23,4 +23,12 @@ public interface LevelRepository extends JpaRepository<LevelDocument, String> {
     @Transactional
     @Query("update LevelDocument l set l.plays = l.plays + 1 where l.slug = :slug")
     int incrementPlays(@Param("slug") String slug);
+
+    /** Atomically records a clear and keeps the fastest successful time. */
+    @Modifying
+    @Transactional
+    @Query("update LevelDocument l set l.clears = l.clears + 1, "
+            + "l.bestTimeMs = case when l.bestTimeMs is null or l.bestTimeMs > :timeMs "
+            + "then :timeMs else l.bestTimeMs end where l.slug = :slug")
+    int recordClear(@Param("slug") String slug, @Param("timeMs") long timeMs);
 }
