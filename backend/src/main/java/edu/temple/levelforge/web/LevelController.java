@@ -4,6 +4,7 @@ import edu.temple.levelforge.model.LevelDocument;
 import edu.temple.levelforge.service.AuthenticationService;
 import edu.temple.levelforge.service.LevelReportService;
 import edu.temple.levelforge.service.LevelService;
+import edu.temple.levelforge.service.LeaderboardService;
 import java.util.List;
 
 import org.springframework.http.ResponseEntity;
@@ -20,14 +21,16 @@ public class LevelController {
     private final LevelService levels;
     private final AuthenticationService authenticationService;
     private final LevelReportService reports;
+    private final LeaderboardService leaderboard;
 
     public LevelController(
             LevelService levels,
             AuthenticationService authenticationService,
-            LevelReportService reports) {
+            LevelReportService reports, LeaderboardService leaderboard) {
         this.levels = levels;
         this.authenticationService = authenticationService;
         this.reports = reports;
+        this.leaderboard = leaderboard;
     }
 
     /** List stored levels. {@code ?published=true} returns only public levels, newest first. */
@@ -83,7 +86,12 @@ public class LevelController {
             throw new org.springframework.web.server.ResponseStatusException(
                     org.springframework.http.HttpStatus.BAD_REQUEST, "Completion time is required.");
         }
-        return levels.recordClear(slug, timeMs);
+        return leaderboard.recordClear(slug, timeMs, authenticationService.getUsername());
+    }
+
+    @GetMapping("/{slug}/leaderboard")
+    public List<LeaderboardService.Entry> leaderboard(@PathVariable String slug) {
+        return leaderboard.topTen(slug);
     }
 
     /** Delete a level owned by the logged-in creator. */

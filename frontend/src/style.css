@@ -1281,3 +1281,32 @@ main.view-auth {
   padding-left: 22px;
   margin: 0;
 }
+
+/* Per-level speedrun leaderboard */
+.level-leaderboard {
+  margin-top: 16px;
+  padding: 16px 20px;
+  background: var(--panel);
+  border: 1px solid var(--hill);
+  border-radius: var(--radius);
+}
+.level-leaderboard h2 { font-size: 20px; }
+.leaderboard-note { color: var(--muted); font-size: 14px; }
+.level-leaderboard table { width: 100%; border-collapse: collapse; }
+.level-leaderboard th, .level-leaderboard td {
+  padding: 8px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--hill);
+  overflow-wrap: anywhere;
+}
+.level-leaderboard th:last-child, .level-leaderboard td:last-child {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.level-leaderboard tbody tr:first-child { color: var(--gold); }
+
+/* Leaderboard dropdown above the game. */
+.leaderboard-toggle { color: var(--gold); }
+.level-leaderboard { margin-top: 0; margin-bottom: 16px; }
+.level-leaderboard[hidden] { display: none; }

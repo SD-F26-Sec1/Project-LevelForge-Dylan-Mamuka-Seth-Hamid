@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import { PlayScene } from "../PlayScene";
-import { SAMPLE_LEVEL_SLUG, getLevel, parseLevelData, recordClear, recordPlay } from "../api";
+import { SAMPLE_LEVEL_SLUG, getLevel, getLeaderboard, parseLevelData, recordClear, recordPlay } from "../api";
 import { loadLevelArt } from "../assetLoader";
 import { createGame } from "../game";
 import { FALLBACK_LEVEL, type LevelData, type LevelDocument } from "../level";
@@ -48,6 +48,46 @@ export function playView(root: HTMLElement, ctx: ViewContext, slug: string | nul
   const frame = el("div", { class: "game-frame" });
   const status = el("p", { class: "play-status", role: "status" });
 
+  const leaderboardBody = el("div", { role: "status" });
+  const leaderboard = el("section", { class: "level-leaderboard", hidden: true },
+    el("h2", { text: "🏆 Top 10 — Fastest Clears" }),
+    el("p", { class: "leaderboard-note", text: "One personal best per player. Sign in to join the leaderboard." }),
+    leaderboardBody,
+  );
+  leaderboard.id = "play-leaderboard";
+  const leaderboardToggle = el("button", {
+    type: "button", class: "button button-quiet leaderboard-toggle",
+    text: "🏆 Leaderboard ▾", "aria-expanded": "false", "aria-controls": leaderboard.id,
+  });
+  leaderboardToggle.addEventListener("click", () => {
+    leaderboard.hidden = !leaderboard.hidden;
+    leaderboardToggle.setAttribute("aria-expanded", String(!leaderboard.hidden));
+    leaderboardToggle.textContent = leaderboard.hidden ? "🏆 Leaderboard ▾" : "🏆 Leaderboard ▴";
+  });
+  let leaderboardRequest = 0;
+  async function refreshLeaderboard(levelSlug: string): Promise<void> {
+    const request = ++leaderboardRequest;
+    try {
+      const entries = await getLeaderboard(levelSlug);
+      if (disposed || request !== leaderboardRequest) return;
+      if (!entries.length) {
+        leaderboardBody.textContent = "No ranked clears yet. Be the first!";
+        return;
+      }
+      const table = el("table", { "aria-label": "Fastest players" },
+        el("thead", {}, el("tr", {}, ...["Rank", "Player", "Best time"].map(text => el("th", { scope: "col", text })))),
+        el("tbody", {}, ...entries.map((entry, index) => el("tr", {},
+          el("td", { text: ["🥇 1", "🥈 2", "🥉 3"][index] ?? String(index + 1) }),
+          el("td", { text: entry.username }),
+          el("td", { text: `${(entry.timeMs / 1000).toFixed(3)}s` }),
+        ))),
+      );
+      leaderboardBody.replaceChildren(table);
+    } catch {
+      if (!disposed && request === leaderboardRequest) leaderboardBody.textContent = "Leaderboard unavailable. Try reloading the page.";
+    }
+  }
+
   const legend = el(
     "div",
     { class: "controls-legend" },
@@ -72,6 +112,7 @@ export function playView(root: HTMLElement, ctx: ViewContext, slug: string | nul
       "div",
       { class: "page-wide" },
       el("header", { class: "page-head" }, el("div", {}, title, byline), actions),
+      leaderboard,
       frame,
       status,
       builtIn &&
@@ -110,6 +151,9 @@ export function playView(root: HTMLElement, ctx: ViewContext, slug: string | nul
       byline.replaceChildren();
       if (document_?.author) byline.append(`by ${document_.author}`);
       if (document_?.published) {
+        actions.append(leaderboardToggle);
+        leaderboardBody.textContent = "Loading leaderboard...";
+        void refreshLeaderboard(document_.slug);
         const playStats = el("span", { text: `${playsLabel(document_.plays)} · ${document_.clears ?? 0} ${document_.clears === 1 ? "clear" : "clears"}` });
         byline.append(playStats);
         if (document_.bestTimeMs != null) {
@@ -158,10 +202,11 @@ export function playView(root: HTMLElement, ctx: ViewContext, slug: string | nul
         if (!slug) return;
         void recordClear(slug, timeMs).then((result) => {
           if (disposed || !result) return;
+          if (document_?.published) void refreshLeaderboard(slug);
           const clearCount = result.clears ?? 0;
           byline.replaceChildren(
             document_?.author ? `by ${document_.author} · ` : "",
-            `${playsLabel(document_?.plays)} · ${clearCount} ${clearCount === 1 ? "clear" : "clears"}`,
+            `${playsLabel(result.plays)} · ${clearCount} ${clearCount === 1 ? "clear" : "clears"}`,
             result.bestTimeMs != null ? ` · Best ${formatBestTime(result.bestTimeMs)}` : "",
           );
         });

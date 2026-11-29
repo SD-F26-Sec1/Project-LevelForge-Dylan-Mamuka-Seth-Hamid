@@ -169,16 +169,16 @@ export async function recordPlay(slug: string): Promise<{ plays: number } | null
 export async function recordClear(
   slug: string,
   timeMs: number,
-): Promise<Pick<LevelDocument, "clears" | "bestTimeMs"> | null> {
+): Promise<Pick<LevelDocument, "plays" | "clears" | "bestTimeMs"> | null> {
   try {
     const response = await fetch(`${API_BASE}/api/levels/${encodeURIComponent(slug)}/clear`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...authHeaders() },
       body: JSON.stringify({ timeMs }),
     });
     if (!response.ok) return null;
     const level = (await response.json()) as LevelDocument;
-    return { clears: level.clears, bestTimeMs: level.bestTimeMs };
+    return { plays: level.plays, clears: level.clears, bestTimeMs: level.bestTimeMs };
   } catch {
     return null;
   }
@@ -354,4 +354,15 @@ export async function reviewLevelReport(
   }
 
   return (await response.json()) as LevelReport;
+}
+
+export interface LeaderboardEntry {
+  username: string;
+  timeMs: number;
+}
+
+export async function getLeaderboard(slug: string): Promise<LeaderboardEntry[]> {
+  const response = await fetch(`${API_BASE}/api/levels/${encodeURIComponent(slug)}/leaderboard`);
+  if (!response.ok) throw new Error("Could not load leaderboard.");
+  return await response.json() as LeaderboardEntry[];
 }
