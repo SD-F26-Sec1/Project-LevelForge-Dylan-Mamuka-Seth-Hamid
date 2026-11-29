@@ -44,17 +44,34 @@ public class LevelService {
         return levels.findById(slug);
     }
 
+    /**
+     * Finds a level the given user may open. Published levels and levels saved
+     * without an account are open to everyone; an unpublished level that has an
+     * author (a draft, or a level a moderator took down) is only shown to its
+     * author and to moderators, so unpublishing really stops its share link.
+     */
+    public Optional<LevelDocument> findVisible(String slug, String username, boolean moderator) {
+        return levels.findById(slug).filter(level ->
+                level.isPublished()
+                        || level.getAuthor() == null
+                        || moderator
+                        || isAuthor(level, username));
+    }
+
+    /** Name search over published levels only, 20 per page. */
     public List<LevelDocument> search(String query, int page) {
-        return levels.findByNameContainingIgnoreCase(
+        return levels.findByPublishedTrueAndNameContainingIgnoreCase(
                 query,
-                PageRequest.of(page - 1, 20)
+                PageRequest.of(Math.max(page, 1) - 1, 20)
         ).getContent();
     }
 
     /**
      * Creates or overwrites a level. Publishing info is kept when a level is
-     * saved again, and a published level can only be changed by its author so
-     * nobody can replace a level someone else already shared.
+     * saved again. A level that has an author, published or not, can only be
+     * changed by that author, so nobody can replace someone else's work. A
+     * level saved without an account can be overwritten, and a logged in user
+     * who saves over it becomes its author.
      */
     public LevelDocument save(LevelDocument incoming, String username) {
         if (incoming.getSlug() == null || incoming.getSlug().isBlank()) {
@@ -66,12 +83,15 @@ public class LevelService {
         if (existing.isPresent()) {
             LevelDocument current = existing.get();
 
-            if (current.isPublished() && !isAuthor(current, username)) {
+            if (current.getAuthor() != null && !isAuthor(current, username)) {
                 throw new ResponseStatusException(
                         HttpStatus.FORBIDDEN,
-                        "This level is published by someone else. Save it under a different name.");
+                        "Another creator already has a level with this name. Save it under a different name.");
             }
 
+            if (current.getAuthor() == null && username != null) {
+                current.setAuthor(username);
+            }
             current.setName(incoming.getName());
             current.setData(incoming.getData());
             return levels.save(current);

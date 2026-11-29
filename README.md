@@ -52,13 +52,13 @@ Still in progress (see the project board):
 |---|---|---|
 | GET | `/api/levels` | Lists all saved levels |
 | GET | `/api/levels?published=true` | Lists published levels, newest first (used by the gallery) |
-| GET | `/api/levels?query=<text>&page=<n>` | Searches levels by name, 20 results per page |
-| GET | `/api/levels/{slug}` | Gets one level by its slug (used by share links) |
-| POST | `/api/levels` | Creates or updates a level |
+| GET | `/api/levels?query=<text>&page=<n>` | Searches published levels by name, 20 results per page |
+| GET | `/api/levels/{slug}` | Gets one level by its slug (used by share links). Someone else's unpublished level answers 404 |
+| POST | `/api/levels` | Creates or updates a level (another user's level answers 403) |
 | POST | `/api/levels/{slug}/publish` | Publishes a level (login required) |
 | POST | `/api/levels/{slug}/unpublish` | Removes a level from the gallery (login required, author only) |
 | POST | `/api/levels/{slug}/play` | Counts one play of a level and returns the new total |
-| POST | `/api/auth/register` | Creates an account |
+| POST | `/api/auth/register` | Creates an account (400 with a message if the username or password breaks the sign-up rules) |
 | POST | `/api/auth/login` | Logs in and returns a JWT |
 | GET | `/api/auth/whoAmI` | Returns the logged-in username |
 | POST | `/api/reports` | Reports a level with a reason (login required) |
@@ -333,9 +333,9 @@ The **Play** tab loads the sample level. A share link (`/#play/<slug>`) loads th
 
 ## Accounts
 
-Use **Sign up** (`/#signup`) to create an account, then **Log in** (`/#login`). After logging in, the Home page shows your levels.
+Use **Sign up** (`/#signup`) to create an account, then **Log in** (`/#login`). After logging in, the Home page shows your levels. Usernames are 3 to 32 letters, numbers, `_` or `-`, and passwords need at least 6 characters.
 
-The login is remembered in the browser until the token expires, so the editor can publish levels with it. You do not need an account to play, browse the gallery, or save a level.
+The login is remembered in the browser until the token expires, so the editor can publish levels with it. You do not need an account to play, browse the gallery, or save a level. Levels saved while logged in belong to your account: only you can open your unpublished levels or save over them, and the editor's **Load** list shows only your levels. Levels saved without an account are shared by all guests.
 
 ## How to Use the Level Editor
 
@@ -366,7 +366,7 @@ To prevent impossible or untested levels from flooding the gallery, LevelForge r
 2. Beat your level in a playtest (see [Beat-Before-Publish Rule](#beat-before-publish-rule)).
 3. Enter a level name and click **Publish**.
 
-The level is saved, made public, and a **Share link** appears with **Copy link** and **Open** buttons. Anyone with the link can play the level, and it shows up in the public gallery. The server also checks the level before publishing (for example, it must have a goal), and only the level's author can change or unpublish a published level.
+The level is saved, made public, and a **Share link** appears with **Copy link** and **Open** buttons. Anyone with the link can play the level, and it shows up in the public gallery. The server also checks the level before publishing (for example, it must have a goal), and only the level's author can change or unpublish a published level. Once a level is unpublished, its share link stops working for everyone except its author.
 
 ## Browsing and Searching Levels
 
@@ -374,7 +374,7 @@ Open the **Browse** page or go to `/#browse`. It lists every published level wit
 
 ### Reporting a Level
 
-Logged-in players can report a published level and give a reason. Moderators (the usernames in `LEVELFORGE_MODERATORS`) see a **Moderation queue** on the Browse page, where they can mark a report as under review, resolved or rejected, add a note, and unpublish the level.
+Logged-in players can report a published level and give a reason. Moderators (the usernames in `LEVELFORGE_MODERATORS`) see a **Moderation queue** on the Browse page, where they can mark a report as under review, resolved or rejected, add a note, and unpublish the level. An unpublished level disappears from Browse and its share link stops working.
 
 ## Level Format Example
 

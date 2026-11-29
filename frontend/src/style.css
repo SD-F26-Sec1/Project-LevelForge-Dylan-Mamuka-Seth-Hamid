@@ -793,6 +793,11 @@ main.view-auth {
   display: none;
 }
 
+.form-hint {
+  color: var(--muted);
+  font-size: 13px;
+}
+
 .auth-switch {
   margin-top: 20px;
   color: var(--muted);

@@ -2,7 +2,7 @@
 import type { Tool } from "./editorModel";
 import { MAX_COLS, MIN_COLS } from "./editorModel";
 import { EditorEvents, type EditorScene } from "./EditorScene";
-import type { AssetSlot, LevelDocument } from "./level";
+import type { AssetSlot, LevelData, LevelDocument } from "./level";
 import { ACCEPTED_IMAGE_TYPES, ASSET_SLOTS, MAX_ASSET_BYTES, uploadProblem } from "./customAssets";
 import { PublishGate, hasGoal } from "./publishGate";
 
@@ -67,7 +67,7 @@ export function mountEditorToolbar(
   scene: EditorScene,
   actions: EditorToolbarActions,
   options: { initialName?: string } = {},
-): { markPlaytestBeaten: () => void } {
+): { markPlaytestBeaten: (beaten?: LevelData) => void } {
   container.innerHTML = "";
   container.hidden = false;
 
@@ -352,8 +352,9 @@ export function mountEditorToolbar(
       actionStatus.textContent =
         error instanceof Error ? error.message : "Could not publish level";
     } finally {
-      publishBtn.disabled = false;
       saveBtn.disabled = false;
+      // Let the beat-before-publish gate decide, in case the level changed meanwhile.
+      syncLevel();
     }
   });
 
@@ -557,8 +558,9 @@ export function mountEditorToolbar(
   void refreshLevels();
 
   return {
-    markPlaytestBeaten: () => {
-      gate.markBeaten(scene.getLevel());
+    /** `beaten` is the playtest's copy of the level; Publish unlocks only while the editor still matches it. */
+    markPlaytestBeaten: (beaten?: LevelData) => {
+      gate.markBeaten(beaten ?? scene.getLevel());
       syncLevel();
     },
   };

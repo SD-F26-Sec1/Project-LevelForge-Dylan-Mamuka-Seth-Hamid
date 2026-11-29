@@ -2,6 +2,7 @@ package edu.temple.levelforge.web;
 
 import edu.temple.levelforge.model.LevelDocument;
 import edu.temple.levelforge.service.AuthenticationService;
+import edu.temple.levelforge.service.LevelReportService;
 import edu.temple.levelforge.service.LevelService;
 import java.util.List;
 
@@ -18,10 +19,15 @@ public class LevelController {
 
     private final LevelService levels;
     private final AuthenticationService authenticationService;
+    private final LevelReportService reports;
 
-    public LevelController(LevelService levels, AuthenticationService authenticationService) {
+    public LevelController(
+            LevelService levels,
+            AuthenticationService authenticationService,
+            LevelReportService reports) {
         this.levels = levels;
         this.authenticationService = authenticationService;
+        this.reports = reports;
     }
 
     /** List stored levels. {@code ?published=true} returns only public levels, newest first. */
@@ -38,10 +44,15 @@ public class LevelController {
         }
     }
 
-    /** Fetch one level by its slug. This is what a share link loads. */
+    /**
+     * Fetch one level by its slug. This is what a share link loads. Someone
+     * else's unpublished level answers 404, so a level that was unpublished
+     * (for example by a moderator) can't still be played through its link.
+     */
     @GetMapping("/{slug}")
     public ResponseEntity<LevelDocument> get(@PathVariable String slug) {
-        return levels.find(slug)
+        String username = authenticationService.getUsername();
+        return levels.findVisible(slug, username, reports.isModerator(username))
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }

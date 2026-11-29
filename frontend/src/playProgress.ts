@@ -17,11 +17,17 @@ export class PlayProgress {
   private deathCount = 0;
   private finished = false;
   private finishTimeMs: number | null = null;
-  private readonly startTimeMs: number;
+  private startTimeMs: number | null;
 
-  constructor(spawn: { x: number; y: number }, startTimeMs = 0) {
+  /**
+   * Leave out `startTimeMs` to start the clock the first time the run reads
+   * the time (its first frame). Phaser's scene clock still reads 0 while a new
+   * game is booting, so starting it in create() counted the time since the page
+   * loaded.
+   */
+  constructor(spawn: { x: number; y: number }, startTimeMs?: number) {
     this.respawn = { ...spawn };
-    this.startTimeMs = startTimeMs;
+    this.startTimeMs = startTimeMs ?? null;
   }
 
   get respawnPoint(): { x: number; y: number } {
@@ -70,6 +76,7 @@ export class PlayProgress {
     if (this.finished) {
       return false;
     }
+    this.startClock(nowMs);
     this.finished = true;
     this.finishTimeMs = nowMs;
     return true;
@@ -77,8 +84,14 @@ export class PlayProgress {
 
   /** Seconds from the start of the run to now, or to the finish once completed. */
   elapsedSeconds(nowMs: number): number {
+    const start = this.startClock(nowMs);
     const end = this.finishTimeMs ?? nowMs;
-    return Math.max(0, (end - this.startTimeMs) / 1000);
+    return Math.max(0, (end - start) / 1000);
+  }
+
+  private startClock(nowMs: number): number {
+    this.startTimeMs ??= nowMs;
+    return this.startTimeMs;
   }
 }
 

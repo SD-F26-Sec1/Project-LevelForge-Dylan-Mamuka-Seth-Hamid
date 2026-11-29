@@ -145,4 +145,54 @@ class LevelServiceTest {
 
         assertThat(service.find("castle").orElseThrow().getPlays()).isEqualTo(1);
     }
+
+    @Test
+    void othersCannotOverwriteAnUnpublishedDraft() {
+        service.save(new LevelDocument("castle", "Castle", PLAYABLE), "dylan");
+
+        assertStatus(() -> service.save(new LevelDocument("castle", "Mine now", NO_GOAL), "seth"), HttpStatus.FORBIDDEN);
+        assertStatus(() -> service.save(new LevelDocument("castle", "Mine now", NO_GOAL), null), HttpStatus.FORBIDDEN);
+        assertThat(store.get("castle").getName()).isEqualTo("Castle");
+    }
+
+    @Test
+    void savingOverAGuestLevelWhileLoggedInClaimsIt() {
+        service.save(new LevelDocument("castle", "Castle", PLAYABLE), null);
+
+        LevelDocument saved = service.save(new LevelDocument("castle", "Castle v2", PLAYABLE), "dylan");
+
+        assertThat(saved.getAuthor()).isEqualTo("dylan");
+        assertThat(saved.getName()).isEqualTo("Castle v2");
+    }
+
+    @Test
+    void anUnpublishedLevelIsOnlyVisibleToItsAuthorAndModerators() {
+        service.save(new LevelDocument("castle", "Castle", PLAYABLE), "dylan");
+
+        assertThat(service.findVisible("castle", "dylan", false)).isPresent();
+        assertThat(service.findVisible("castle", "seth", false)).isEmpty();
+        assertThat(service.findVisible("castle", null, false)).isEmpty();
+        assertThat(service.findVisible("castle", "hamid", true)).isPresent();
+    }
+
+    @Test
+    void publishedAndGuestLevelsAreVisibleToEveryone() {
+        service.save(new LevelDocument("castle", "Castle", PLAYABLE), "dylan");
+        service.publish("castle", "dylan");
+        service.save(new LevelDocument("guest", "Guest level", PLAYABLE), null);
+
+        assertThat(service.findVisible("castle", null, false)).isPresent();
+        assertThat(service.findVisible("guest", "seth", false)).isPresent();
+        assertThat(service.findVisible("nope", "dylan", false)).isEmpty();
+    }
+
+    @Test
+    void unpublishingHidesTheLevelFromOtherPlayers() {
+        service.save(new LevelDocument("castle", "Castle", PLAYABLE), "dylan");
+        service.publish("castle", "dylan");
+        service.unpublish("castle", "dylan");
+
+        assertThat(service.findVisible("castle", "seth", false)).isEmpty();
+        assertThat(service.findVisible("castle", "dylan", false)).isPresent();
+    }
 }

@@ -52,3 +52,13 @@ test("elapsed time keeps counting until the goal", () => {
   const run = new PlayProgress({ x: 0, y: 0 }, 2000);
   assert.equal(run.elapsedSeconds(4500), 2.5);
 });
+
+test("without a start time the clock starts on the first reading", () => {
+  // A new Phaser game reports time 0 in create() and the page's age on the
+  // first frame, so the run must not start counting from 0.
+  const run = new PlayProgress({ x: 0, y: 0 });
+  assert.equal(run.elapsedSeconds(180000), 0);
+  assert.equal(run.elapsedSeconds(183500), 3.5);
+  assert.equal(run.reachGoal(190000), true);
+  assert.equal(run.elapsedSeconds(250000), 10);
+});
