@@ -4,6 +4,8 @@ dist/
 
 # Java / Maven
 target/
+*jdk*/
+frontend/oracleJdk-27/
 
 # Editors and OS
 .idea/
