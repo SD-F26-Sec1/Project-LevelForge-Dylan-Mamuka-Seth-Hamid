@@ -4,6 +4,7 @@ import edu.temple.levelforge.model.LevelDocument;
 import edu.temple.levelforge.service.AuthenticationService;
 import edu.temple.levelforge.service.LevelReportService;
 import edu.temple.levelforge.service.LevelService;
+import edu.temple.levelforge.service.LeaderboardService;
 import java.util.List;
 
 import org.springframework.http.ResponseEntity;
@@ -20,14 +21,16 @@ public class LevelController {
     private final LevelService levels;
     private final AuthenticationService authenticationService;
     private final LevelReportService reports;
+    private final LeaderboardService leaderboard;
 
     public LevelController(
             LevelService levels,
             AuthenticationService authenticationService,
-            LevelReportService reports) {
+            LevelReportService reports, LeaderboardService leaderboard) {
         this.levels = levels;
         this.authenticationService = authenticationService;
         this.reports = reports;
+        this.leaderboard = leaderboard;
     }
 
     /** List stored levels. {@code ?published=true} returns only public levels, newest first. */
@@ -73,6 +76,29 @@ public class LevelController {
     @PostMapping("/{slug}/play")
     public java.util.Map<String, Integer> play(@PathVariable String slug) {
         return java.util.Map.of("plays", levels.recordPlay(slug));
+    }
+
+    /** Count one successful run and update the level's best time. */
+    @PostMapping("/{slug}/clear")
+    public LevelDocument clear(@PathVariable String slug, @RequestBody java.util.Map<String, Long> body) {
+        Long timeMs = body.get("timeMs");
+        if (timeMs == null) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST, "Completion time is required.");
+        }
+        return leaderboard.recordClear(slug, timeMs, authenticationService.getUsername());
+    }
+
+    @GetMapping("/{slug}/leaderboard")
+    public List<LeaderboardService.Entry> leaderboard(@PathVariable String slug) {
+        return leaderboard.topTen(slug);
+    }
+
+    /** Delete a level owned by the logged-in creator. */
+    @DeleteMapping("/{slug}")
+    public ResponseEntity<Void> delete(@PathVariable String slug) {
+        levels.delete(slug, authenticationService.getUsername());
+        return ResponseEntity.noContent().build();
     }
 
     /** Take a level back out of the gallery. */

@@ -25,6 +25,7 @@ export class PlayScene extends Phaser.Scene implements PlayContext {
   private readonly level: LevelData;
   private readonly art: LoadedArt;
   private readonly onBeaten: ((level: LevelData) => void) | undefined;
+  private readonly onClear: ((timeMs: number) => void) | undefined;
   private skin!: LevelSkin;
   private player!: Phaser.Physics.Arcade.Sprite;
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
@@ -34,11 +35,17 @@ export class PlayScene extends Phaser.Scene implements PlayContext {
   private entities: Entity[] = [];
   private hud!: Phaser.GameObjects.Text;
 
-  constructor(level: LevelData, art: LoadedArt = {}, onBeaten?: (level: LevelData) => void) {
+  constructor(
+    level: LevelData,
+    art: LoadedArt = {},
+    onBeaten?: (level: LevelData) => void,
+    onClear?: (timeMs: number) => void,
+  ) {
     super("play");
     this.level = level;
     this.art = art;
     this.onBeaten = onBeaten;
+    this.onClear = onClear;
   }
 
   create(): void {
@@ -159,6 +166,7 @@ export class PlayScene extends Phaser.Scene implements PlayContext {
     }
     this.player.setVelocity(0, 0);
     (this.player.body as Phaser.Physics.Arcade.Body).setAllowGravity(false);
+    this.onClear?.(Math.round(this.progress.elapsedSeconds(this.time.now) * 1000));
     // Notify the editor's publish gate that this level was beaten.
     if (this.onBeaten) {
       this.onBeaten(this.level);

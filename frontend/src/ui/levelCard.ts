@@ -1,4 +1,3 @@
-
 import type { LevelData, LevelDocument } from "../level";
 import { parseLevelData } from "../api";
 import { playsLabel } from "../levelLists";
@@ -10,6 +9,7 @@ import { levelThumbnail } from "./tileArt";
 type LevelCardOptions = {
   mine?: boolean;
   onReport?: (level: LevelDocument) => void;
+  onDelete?: (level: LevelDocument) => void;
 };
 
 /** A level in a grid: thumbnail, name, creator, plays and actions. */
@@ -49,7 +49,7 @@ export function levelCard(
   if (level.published) {
     meta.append(
       el("span", {
-        text: playsLabel(level.plays),
+        text: `${playsLabel(level.plays)} · ${level.clears ?? 0} ${level.clears === 1 ? "clear" : "clears"}${level.bestTimeMs != null ? ` · Best ${(level.bestTimeMs / 1000).toFixed(1)}s` : ""}`,
       })
     );
   } else {
@@ -79,6 +79,20 @@ export function levelCard(
         text: "Edit",
       })
     );
+
+    if (options.onDelete) {
+      const deleteButton = el("button", {
+        type: "button",
+        class: "button button-small button-quiet",
+        text: "Delete",
+      });
+
+      deleteButton.addEventListener("click", () => {
+        options.onDelete?.(level);
+      });
+
+      actions.append(deleteButton);
+    }
   }
 
   if (options.onReport && level.published) {

@@ -48,6 +48,10 @@ export interface LevelDocument {
   publishedAt?: string | null;
   /** How many times the level was opened in Play. Set by the server. */
   plays?: number;
+  /** Number of successful runs that reached the goal. */
+  clears?: number;
+  /** Fastest successful run in milliseconds, or null before the first clear. */
+  bestTimeMs?: number | null;
 
   /** A JSON array represented as a string.
    * Not a good representation of the data, just a hack */
