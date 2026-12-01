@@ -1,7 +1,7 @@
 // Unit tests for the editor's Load list, save ownership and sign-up rules. Run with: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { editableLevels, ownedBySomeoneElse } from "../src/levelLists.ts";
+import { editableLevels, levelStatsLabel, ownedBySomeoneElse } from "../src/levelLists.ts";
 import { signupProblem } from "../src/accountRules.ts";
 import type { LevelDocument } from "../src/level.ts";
 
@@ -53,4 +53,13 @@ test("sign-up rejects passwords that are too short or too long", () => {
   assert.match(signupProblem("dylan", "12345") ?? "", /at least 6/);
   assert.match(signupProblem("dylan", "x".repeat(73)) ?? "", /too long/);
   assert.equal(signupProblem("dylan", "x".repeat(72)), null);
+});
+
+test("level stats show plays, clears and the best time", () => {
+  assert.equal(levelStatsLabel({ plays: 12, clears: 3, bestTimeMs: 9658 }), "12 plays · 3 clears · Best 9.7s");
+});
+
+test("level stats use singular words and skip a missing best time", () => {
+  assert.equal(levelStatsLabel({ plays: 1, clears: 1, bestTimeMs: null }), "1 play · 1 clear");
+  assert.equal(levelStatsLabel({}), "0 plays · 0 clears");
 });

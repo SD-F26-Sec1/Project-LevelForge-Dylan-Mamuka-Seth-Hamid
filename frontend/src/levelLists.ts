@@ -69,6 +69,15 @@ export function playsLabel(plays: number | undefined): string {
   return `${count.toLocaleString("en-US")} ${count === 1 ? "play" : "plays"}`;
 }
 
+/** "12 plays · 3 clears · Best 9.7s", shown on level cards and the play page. */
+export function levelStatsLabel(
+  stats: Partial<Pick<LevelDocument, "plays" | "clears" | "bestTimeMs">>,
+): string {
+  const clears = stats.clears ?? 0;
+  const best = stats.bestTimeMs != null ? ` · Best ${(stats.bestTimeMs / 1000).toFixed(1)}s` : "";
+  return `${playsLabel(stats.plays)} · ${clears.toLocaleString("en-US")} ${clears === 1 ? "clear" : "clears"}${best}`;
+}
+
 /** "my castle!" -> "my-castle". Matches the slugs the editor has always used. */
 export function createSlug(name: string): string {
   return name

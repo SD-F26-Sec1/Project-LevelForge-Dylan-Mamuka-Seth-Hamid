@@ -26,6 +26,7 @@ export class PlayScene extends Phaser.Scene implements PlayContext {
   private readonly art: LoadedArt;
   private readonly onBeaten: ((level: LevelData) => void) | undefined;
   private readonly onClear: ((timeMs: number) => void) | undefined;
+  private readonly onRunStart: (() => void) | undefined;
   private skin!: LevelSkin;
   private player!: Phaser.Physics.Arcade.Sprite;
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
@@ -40,15 +41,19 @@ export class PlayScene extends Phaser.Scene implements PlayContext {
     art: LoadedArt = {},
     onBeaten?: (level: LevelData) => void,
     onClear?: (timeMs: number) => void,
+    onRunStart?: () => void,
   ) {
     super("play");
     this.level = level;
     this.art = art;
     this.onBeaten = onBeaten;
     this.onClear = onClear;
+    this.onRunStart = onRunStart;
   }
 
   create(): void {
+    // create() runs again on every restart (R or Start), so each run is reported.
+    this.onRunStart?.();
     const tileSize = this.level.tileSize;
     const widthPx = this.level.rows[0].length * tileSize;
     this.levelHeightPx = this.level.rows.length * tileSize;

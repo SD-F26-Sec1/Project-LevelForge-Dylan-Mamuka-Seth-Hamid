@@ -22,7 +22,9 @@ Nothing to install. Everything below works on the live site in any desktop brows
 | Playtest | Click **▶ Playtest** in the editor. The level opens in a popup. Esc closes it. |
 | Beat before publish | **Publish** stays locked until you reach the goal in a playtest. Change any tile and it locks again. |
 | Publish and share | Log in, type a level name and click **Publish**. Use **Copy link** and open the link in another browser or a private window to play the level without an account. |
-| Browse and search | Click **Browse**. Search by level name or creator, and sort by **Most played** or **Newest**. Click a card to play. |
+| Browse and search | Click **Browse**. Search by level name or creator, and sort by **Most played** or **Newest**. Click a card to play. Each card shows its plays, clears and best time. |
+| Best times and leaderboard | Finish a published level while logged in. On the level's page, click **🏆 Leaderboard** to see the top 10 fastest clears (one personal best per player). |
+| Delete your levels | Log in and open **Home**. Your levels are listed there with a **Delete** button. Deleting asks for confirmation and cannot be undone. |
 | Report a level | Log in, then click **Report** on a level card in Browse and give a reason. |
 | Moderation | Moderators are the usernames listed in the `LEVELFORGE_MODERATORS` setting on the Render backend. A moderator sees a **Moderation queue** at the bottom of Browse, where they can mark a report as under review, resolved or rejected, add a note, and unpublish the level. An unpublished level leaves Browse and its share link stops working. |
 | Custom art | In the editor, open **Custom art (optional)** and upload a PNG, JPEG, GIF or WebP image (up to 256 KB) for the ground, spikes, checkpoint, goal or player. Save or publish to keep it. |
@@ -66,6 +68,9 @@ The current release includes:
 - A built-in tutorial level (`/#tutorial`), linked as **Start here** on the About and Home pages.
 - A "How to build and play" tips panel that opens the first time someone visits the editor, and a **Tips** button to open it again.
 - Level ownership: only a level's author can save over it, and someone else's unpublished level is hidden. Sign-up checks usernames and passwords on both the frontend and the backend.
+- Completion stats: every published level counts its plays (one per run, including restarts) and clears, and keeps its best time (#45).
+- A top 10 leaderboard of the fastest clears for each level, with one personal best per player (#47).
+- Creators can delete their own levels from the Home page (#46).
 - Frontend, backend, and database deployed on Render.
 
 Still in progress (see the project board):
@@ -76,14 +81,17 @@ Still in progress (see the project board):
 
 | Method | Endpoint | Description |
 |---|---|---|
-| GET | `/api/levels` | Lists all saved levels |
+| GET | `/api/levels` | Lists the levels you can open: published and guest levels plus your own drafts (moderators see all) |
 | GET | `/api/levels?published=true` | Lists published levels, newest first (used by the gallery) |
 | GET | `/api/levels?query=<text>&page=<n>` | Searches published levels by name, 20 results per page |
 | GET | `/api/levels/{slug}` | Gets one level by its slug (used by share links). Someone else's unpublished level answers 404 |
 | POST | `/api/levels` | Creates or updates a level (another user's level answers 403) |
 | POST | `/api/levels/{slug}/publish` | Publishes a level (login required) |
 | POST | `/api/levels/{slug}/unpublish` | Removes a level from the gallery (login required, author only) |
-| POST | `/api/levels/{slug}/play` | Counts one play of a level and returns the new total |
+| POST | `/api/levels/{slug}/play` | Counts one play (one run) of a level and returns the new total |
+| POST | `/api/levels/{slug}/clear` | Records a finished run with body `{"timeMs": <number>}`, updates the clear count and best time, and adds a logged-in player's time to the leaderboard |
+| GET | `/api/levels/{slug}/leaderboard` | Gets the level's top 10 fastest clears |
+| DELETE | `/api/levels/{slug}` | Deletes a level (login required, author only) |
 | POST | `/api/auth/register` | Creates an account (400 with a message if the username or password breaks the sign-up rules) |
 | POST | `/api/auth/login` | Logs in and returns a JWT |
 | GET | `/api/auth/whoAmI` | Returns the logged-in username |
@@ -97,7 +105,7 @@ Requests that need a login send the JWT as `Authorization: Bearer <token>`. The 
 
 ### Level Format
 
-A stored level document has a `slug`, a `name`, the level itself as JSON text in `data`, and server-managed fields (`author`, `published`, `publishedAt`, `ratings`).
+A stored level document has a `slug`, a `name`, the level itself as JSON text in `data`, and server-managed fields (`author`, `published`, `publishedAt`, `ratings`, `plays`, `clears`, `bestTimeMs`).
 
 The level JSON in `data` contains:
 
@@ -121,6 +129,18 @@ Tile symbols:
 See the [LevelForge Project Board](https://github.com/orgs/SD-F26-Sec1/projects/11) for current priorities.
 
 ## 📦 Releases
+
+### v1.0.0: Final Release
+
+- Every feature from v0.1.0 to v0.5.1 in one release, deployed on Render.
+- Fix: a play is now counted at the start of every run, including restarts, so a level can no longer show more clears than plays.
+- Fix: `GET /api/levels` no longer lists other creators' drafts or levels a moderator took down. The editor sends the login so your own drafts still show up.
+
+### v0.5.1: Completion Stats, Leaderboards and Level Deletion
+
+- Level cards and the play page show how many times each level was played and cleared, and its best time (#45).
+- Every level keeps a top 10 of the fastest clears, plus your personal best (#47).
+- Creators can delete their own levels from the Home page (#46).
 
 ### v0.5.0: Sprint 4, Beta Readiness, Tutorial and Editor Tips
 
