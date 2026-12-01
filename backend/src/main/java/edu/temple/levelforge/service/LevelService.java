@@ -34,10 +34,20 @@ public class LevelService {
         this.clock = clock;
     }
 
-    public List<LevelDocument> list(boolean publishedOnly) {
-        return publishedOnly
-                ? levels.findByPublishedTrueOrderByPublishedAtDesc()
-                : levels.findAll();
+    /**
+     * Lists levels. With {@code publishedOnly} it returns the public gallery.
+     * Otherwise it returns every level this user may open (see
+     * {@link #findVisible}): published and guest levels, the user's own
+     * drafts, and everything for a moderator. Other creators' drafts and
+     * levels a moderator took down are never listed.
+     */
+    public List<LevelDocument> list(boolean publishedOnly, String username, boolean moderator) {
+        if (publishedOnly) {
+            return levels.findByPublishedTrueOrderByPublishedAtDesc();
+        }
+        return levels.findAll().stream()
+                .filter(level -> isVisible(level, username, moderator))
+                .toList();
     }
 
     public Optional<LevelDocument> find(String slug) {
@@ -51,11 +61,14 @@ public class LevelService {
      * author and to moderators, so unpublishing really stops its share link.
      */
     public Optional<LevelDocument> findVisible(String slug, String username, boolean moderator) {
-        return levels.findById(slug).filter(level ->
-                level.isPublished()
-                        || level.getAuthor() == null
-                        || moderator
-                        || isAuthor(level, username));
+        return levels.findById(slug).filter(level -> isVisible(level, username, moderator));
+    }
+
+    private static boolean isVisible(LevelDocument level, String username, boolean moderator) {
+        return level.isPublished()
+                || level.getAuthor() == null
+                || moderator
+                || isAuthor(level, username);
     }
 
     /** Name search over published levels only, 20 per page. */

@@ -14,6 +14,7 @@ import edu.temple.levelforge.repo.LevelRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -40,6 +41,7 @@ class LevelServiceTest {
     void setUp() {
         LevelRepository repo = mock(LevelRepository.class);
         when(repo.findById(any())).thenAnswer(call -> Optional.ofNullable(store.get(call.<String>getArgument(0))));
+        when(repo.findAll()).thenAnswer(call -> new ArrayList<>(store.values()));
         when(repo.incrementPlays(any())).thenAnswer(call -> {
             LevelDocument level = store.get(call.<String>getArgument(0));
             if (level == null) return 0;
@@ -239,6 +241,32 @@ class LevelServiceTest {
         assertThat(service.findVisible("castle", null, false)).isPresent();
         assertThat(service.findVisible("guest", "seth", false)).isPresent();
         assertThat(service.findVisible("nope", "dylan", false)).isEmpty();
+    }
+
+    @Test
+    void levelListHidesOtherCreatorsDrafts() {
+        service.save(new LevelDocument("public", "Public", PLAYABLE), "dylan");
+        service.publish("public", "dylan");
+        service.save(new LevelDocument("dylans-draft", "Dylan's draft", PLAYABLE), "dylan");
+        service.save(new LevelDocument("seths-draft", "Seth's draft", PLAYABLE), "seth");
+        service.save(new LevelDocument("guest", "Guest level", PLAYABLE), null);
+
+        assertThat(service.list(false, null, false)).extracting(LevelDocument::getSlug)
+                .containsExactlyInAnyOrder("public", "guest");
+        assertThat(service.list(false, "dylan", false)).extracting(LevelDocument::getSlug)
+                .containsExactlyInAnyOrder("public", "guest", "dylans-draft");
+        assertThat(service.list(false, "hamid", true)).extracting(LevelDocument::getSlug)
+                .containsExactlyInAnyOrder("public", "guest", "dylans-draft", "seths-draft");
+    }
+
+    @Test
+    void levelListHidesALevelAModeratorTookDown() {
+        service.save(new LevelDocument("castle", "Castle", PLAYABLE), "dylan");
+        service.publish("castle", "dylan");
+        service.unpublish("castle", "dylan");
+
+        assertThat(service.list(false, "seth", false)).isEmpty();
+        assertThat(service.list(false, "dylan", false)).extracting(LevelDocument::getSlug).containsExactly("castle");
     }
 
     @Test

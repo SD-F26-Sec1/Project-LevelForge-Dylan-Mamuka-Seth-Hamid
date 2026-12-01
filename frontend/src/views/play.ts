@@ -4,16 +4,12 @@ import { SAMPLE_LEVEL_SLUG, getLevel, getLeaderboard, parseLevelData, recordClea
 import { loadLevelArt } from "../assetLoader";
 import { createGame } from "../game";
 import { FALLBACK_LEVEL, type LevelData, type LevelDocument } from "../level";
-import { playsLabel } from "../levelLists";
+import { levelStatsLabel } from "../levelLists";
 import { PLAYTEST_BEATEN } from "../publishGate";
 import { editHash } from "../router";
 import { shareUrl } from "../sharing";
 import { el } from "../ui/dom";
 import type { Cleanup, ViewContext } from "./types";
-
-function formatBestTime(timeMs: number): string {
-  return `${(timeMs / 1000).toFixed(1)}s`;
-}
 
 function legendItem(keys: string[], action: string): HTMLElement {
   const item = el("li");
@@ -149,27 +145,26 @@ export function playView(root: HTMLElement, ctx: ViewContext, slug: string | nul
 
       title.textContent = builtIn?.name ?? document_?.name ?? "Sample level";
       byline.replaceChildren();
-      if (document_?.author) byline.append(`by ${document_.author}`);
+      if (document_?.author) byline.append(el("span", { text: `by ${document_.author}` }));
+      // Plays, clears and best time. A play is counted at the start of every run
+      // (including restarts), so clears can never be higher than plays.
+      const stats = {
+        plays: document_?.plays ?? 0,
+        clears: document_?.clears ?? 0,
+        bestTimeMs: document_?.bestTimeMs ?? null,
+      };
+      const statsLine = el("span", { text: levelStatsLabel(stats) });
+      const showStats = () => {
+        statsLine.textContent = levelStatsLabel(stats);
+      };
       if (document_?.published) {
         actions.append(leaderboardToggle);
         leaderboardBody.textContent = "Loading leaderboard...";
         void refreshLeaderboard(document_.slug);
-        const playStats = el("span", { text: `${playsLabel(document_.plays)} · ${document_.clears ?? 0} ${document_.clears === 1 ? "clear" : "clears"}` });
-        byline.append(playStats);
-        if (document_.bestTimeMs != null) {
-          byline.append(el("span", { text: ` · Best ${formatBestTime(document_.bestTimeMs)}` }));
-        }
+        byline.append(statsLine);
       }
       if (builtIn) byline.append("Learn the basics in about a minute");
       else if (!document_) byline.append("Built-in level (the server could not be reached)");
-      if (slug) {
-        void recordPlay(slug).then((result) => {
-          if (disposed || !result || !document_?.published) return;
-          const statsText = `${playsLabel(result.plays)} · ${document_.clears ?? 0} ${document_.clears === 1 ? "clear" : "clears"}`;
-          const currentStats = byline.querySelector("span");
-          if (currentStats) currentStats.textContent = statsText;
-        });
-      }
       if (failed.length > 0) status.textContent = "Some of this level's custom art could not be loaded, so the built-in art is shown instead.";
 
       if (slug) {
@@ -198,19 +193,27 @@ export function playView(root: HTMLElement, ctx: ViewContext, slug: string | nul
         actions.append(el("a", { class: "button", href: "#browse", text: "More levels" }));
       }
 
-      game = createGame(frame, new PlayScene(level, art, undefined, (timeMs) => {
+      const onClear = (timeMs: number) => {
         if (!slug) return;
         void recordClear(slug, timeMs).then((result) => {
           if (disposed || !result) return;
           if (document_?.published) void refreshLeaderboard(slug);
-          const clearCount = result.clears ?? 0;
-          byline.replaceChildren(
-            document_?.author ? `by ${document_.author} · ` : "",
-            `${playsLabel(result.plays)} · ${clearCount} ${clearCount === 1 ? "clear" : "clears"}`,
-            result.bestTimeMs != null ? ` · Best ${formatBestTime(result.bestTimeMs)}` : "",
-          );
+          stats.plays = Math.max(stats.plays, result.plays ?? 0);
+          stats.clears = result.clears ?? stats.clears;
+          stats.bestTimeMs = result.bestTimeMs ?? stats.bestTimeMs;
+          showStats();
         });
-      }));
+      };
+      const onRunStart = () => {
+        if (!slug) return;
+        void recordPlay(slug).then((result) => {
+          if (disposed || !result) return;
+          // Responses can arrive out of order, so the count only goes up.
+          stats.plays = Math.max(stats.plays, result.plays);
+          showStats();
+        });
+      };
+      game = createGame(frame, new PlayScene(level, art, undefined, onClear, onRunStart));
       if (builtIn) {
         game.events.on(PLAYTEST_BEATEN, () => {
           status.replaceChildren(

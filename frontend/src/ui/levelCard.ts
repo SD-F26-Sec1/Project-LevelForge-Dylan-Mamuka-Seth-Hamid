@@ -1,6 +1,6 @@
 import type { LevelData, LevelDocument } from "../level";
 import { parseLevelData } from "../api";
-import { playsLabel } from "../levelLists";
+import { levelStatsLabel } from "../levelLists";
 import { editHash } from "../router";
 import { playHash } from "../sharing";
 import { el } from "./dom";
@@ -49,7 +49,7 @@ export function levelCard(
   if (level.published) {
     meta.append(
       el("span", {
-        text: `${playsLabel(level.plays)} · ${level.clears ?? 0} ${level.clears === 1 ? "clear" : "clears"}${level.bestTimeMs != null ? ` · Best ${(level.bestTimeMs / 1000).toFixed(1)}s` : ""}`,
+        text: levelStatsLabel(level),
       })
     );
   } else {

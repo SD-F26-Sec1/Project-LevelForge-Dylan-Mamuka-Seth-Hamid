@@ -71,8 +71,12 @@ export async function getLevel(slug: string): Promise<LevelDocument> {
   return (await response.json()) as LevelDocument;
 }
 
+/**
+ * Levels the current user can see: every published level and sample level,
+ * plus the user's own drafts. Sends the login so the server knows whose drafts to include.
+ */
 export async function listLevels(): Promise<LevelDocument[]> {
-  const response = await fetch(`${API_BASE}/api/levels`);
+  const response = await fetch(`${API_BASE}/api/levels`, { headers: authHeaders() });
   if (!response.ok) {
     throw new Error(`Could not load levels (${response.status}).`);
   }

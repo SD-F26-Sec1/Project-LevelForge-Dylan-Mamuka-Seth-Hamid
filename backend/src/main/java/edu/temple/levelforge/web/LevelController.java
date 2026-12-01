@@ -33,7 +33,11 @@ public class LevelController {
         this.leaderboard = leaderboard;
     }
 
-    /** List stored levels. {@code ?published=true} returns only public levels, newest first. */
+    /**
+     * List levels. {@code ?published=true} returns only public levels, newest
+     * first. Without it, the list holds the levels this user may open: public
+     * and guest levels plus their own drafts (moderators see everything).
+     */
     @GetMapping
     public List<LevelDocument> list(@RequestParam(defaultValue = "false") boolean published, @RequestParam(required = false) String query, @RequestParam(required = false) Integer page) {
         if (page == null) {
@@ -41,7 +45,8 @@ public class LevelController {
         }
 
         if (query == null) {
-            return levels.list(published);
+            String username = authenticationService.getUsername();
+            return levels.list(published, username, reports.isModerator(username));
         } else {
             return levels.search(query, page);
         }
@@ -72,7 +77,7 @@ public class LevelController {
         return levels.publish(slug, authenticationService.getUsername());
     }
 
-    /** Count one play. The frontend calls this once each time a level is opened in Play. */
+    /** Count one play. The frontend calls this at the start of every run, including restarts. */
     @PostMapping("/{slug}/play")
     public java.util.Map<String, Integer> play(@PathVariable String slug) {
         return java.util.Map.of("plays", levels.recordPlay(slug));
